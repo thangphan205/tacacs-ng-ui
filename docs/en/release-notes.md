@@ -12,9 +12,30 @@ of cutting a release; do not delete the heading itself. -->
 
 ## Unreleased
 
+## v0.7.3
+
+This is a maintenance release: tac_plus-ng now writes its logs where the app reads them, and the backend starts with sentry-sdk 3.x. No database migration; rebuild the images. See **Upgrading from 0.7.2**.
+
+### Fixes
+
+* 🐛 **Log destinations follow `TACACS_LOG_DIRECTORY`.** tac_plus-ng wrote logs to the stored `*_logfile_destination` values while statistics, alerts, SIEM and the TACACS Logs page read under `TACACS_LOG_DIRECTORY`. With a custom directory, or a destination edited in the UI, the readers found nothing. The four destinations are now derived (`{TACACS_LOG_DIRECTORY}/%Y/%m/<type>-%Y-%m-%d.log`), shown read-only in NG Settings, and any other value is refused. `TACACS_LOG_DIRECTORY` must be an absolute path without whitespace, quotes, braces, `#`, `%` or `\`. Fixes [#465](https://github.com/thangphan205/tacacs-ng-ui/issues/465).
+* 🐛 Join log paths so `TACACS_LOG_DIRECTORY` works without a trailing slash.
+* 🐛 **Sentry 3.x.** `enable_tracing` and `send_default_pii` were removed in sentry-sdk 3, so startup failed when `SENTRY_DSN` was set. Tracing now uses `traces_sample_rate`, and `data_collection` keeps user info, request bodies and sensitive headers, cookies and query parameters out, with stack-frame variables scrubbed.
+
+### Security
+
+* 🔒 Override `semver` under `@hey-api/shared` to 7.8.6, and `js-yaml` and `cross-spawn` to patched versions, in the frontend.
+
+### Upgrading from 0.7.2
+
+* **Rebuild the images.** There is no database migration.
+* **Log destinations are derived.** If your logs are not under the default directory, set `TACACS_LOG_DIRECTORY` in `.env`. Then check the TACACS Configs page for unapplied changes, Generate and Activate, so tac_plus-ng writes where the app reads.
+
 ### Internal
 
-* 🔖 Release 0.7.2. PR [#447](https://github.com/thangphan205/tacacs-ng-ui/pull/447) by [@thangphan205](https://github.com/thangphan205).
+* ⬆ Dependency bumps: cryptography 51.0.1, httpx 0.29.0, webauthn 3.1.0, sentry-sdk 3.x, sqlmodel, pytest, filelock, coverage, email-validator, Traefik v3.8, Playwright 1.66.1, Biome 2.6.11 and other frontend packages.
+* 🔧 Ignore major PostgreSQL bumps in dependabot.
+* 🔖 Release 0.7.3.
 
 ## v0.7.2
 
@@ -43,6 +64,10 @@ This is a security release, with a redesigned Alert Events page. In 0.7.1 the au
 * **Accounts that are not superusers can do less.** They can no longer change notification channels, they see only their own audit entries, and they get secrets masked. Make an account a superuser if it needs any of these.
 * **OAuth redirect URI must be on the app's own host.** The state cookie is set on the app's origin under `/api/v1/oauth`. If a Google, Keycloak or Microsoft redirect URI points at a different host than `FRONTEND_HOST` (an old setup with a separate API domain), sign-in now fails with "Invalid OAuth state". Set it to `https://<your app host>/api/v1/oauth/<provider>/callback`, both in the app and at the identity provider.
 * **API clients:** asking for an audit log `limit` above 200 now returns 422.
+
+### Internal
+
+* 🔖 Release 0.7.2. PR [#447](https://github.com/thangphan205/tacacs-ng-ui/pull/447) by [@thangphan205](https://github.com/thangphan205).
 
 ## v0.7.1
 
