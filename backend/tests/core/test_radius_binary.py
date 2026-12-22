@@ -22,6 +22,7 @@ import pytest
 from passlib.hash import sha512_crypt
 from sqlmodel import Session, select
 
+from app.core.config import settings
 from app.core.tacacs_log_parse import (
     authentication_outcome,
     log_protocol,
@@ -159,22 +160,22 @@ def _vsa(attrs: list[tuple[int, bytes]], vendor: int, kind: int) -> bytes | None
 
 
 @pytest.fixture
-def radius_config(db: Session, tmp_path: Path) -> Iterator[tuple[str, Path, str]]:
+def radius_config(
+    db: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[str, Path, str]]:
     setting = db.exec(select(TacacsNgSetting)).first()
     assert setting is not None
     saved = setting.model_dump()
     suffix = uuid.uuid4().hex[:8]
     logs = tmp_path / "logs"
     logs.mkdir()
+    # The generated config writes logs under TACACS_LOG_DIRECTORY (#465).
+    monkeypatch.setattr(settings, "TACACS_LOG_DIRECTORY", f"{logs}/")
 
     for k, v in {
         "ipv4_address": "127.0.0.1",
         "ipv4_port": TACACS_PORT,
         "background": "no",
-        "access_logfile_destination": str(logs / "access.log"),
-        "authentication_logfile_destination": str(logs / "authentication.log"),
-        "authorization_logfile_destination": str(logs / "authorization.log"),
-        "accounting_logfile_destination": str(logs / "accounting.log"),
         "remote_syslog_destination": "",
         "radius_enabled": True,
         "radius_auth_port": AUTH_PORT,
@@ -277,13 +278,15 @@ def daemon(radius_config: tuple[str, Path, str], tmp_path: Path) -> Iterator[Pat
         proc.wait(timeout=10)
 
 
-def _lines(path: Path) -> list[str]:
+def _lines(logs: Path, log_type: str) -> list[str]:
+    """Lines of today's {logs}/YYYY/MM/<log_type>-YYYY-MM-DD.log, once written."""
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        if path.exists() and path.read_text().strip():
-            break
+        files = sorted(logs.glob(f"*/*/{log_type}-*.log"))
+        if files and files[-1].read_text().strip():
+            return files[-1].read_text().splitlines()
         time.sleep(0.2)
-    return path.read_text().splitlines() if path.exists() else []
+    return []
 
 
 # --- tests ----------------------------------------------------------------------
@@ -313,7 +316,7 @@ def test_radius_login_accounting_and_logs(
     assert accounting_request(username, 3) == ACCOUNTING_RESPONSE  # Interim-Update
     assert accounting_request(username, 2) == ACCOUNTING_RESPONSE  # Stop
 
-    auth = [split_log_line(line) for line in _lines(daemon / "authentication.log")]
+    auth = [split_log_line(line) for line in _lines(daemon, "authentication")]
     assert [f is not None for f in auth] == [True, True], auth
     outcomes = []
     for fields in auth:
@@ -331,7 +334,7 @@ def test_radius_login_accounting_and_logs(
     assert "Calling-Station-Id" not in auth[0].message  # type: ignore[union-attr]
 
     events = [
-        parse_log_line("accounting", line) for line in _lines(daemon / "accounting.log")
+        parse_log_line("accounting", line) for line in _lines(daemon, "accounting")
     ]
     assert all(e is not None and e.protocol == "radius" for e in events), events
     assert [e.result for e in events if e] == ["start", "unknown", "stop"]
@@ -349,7 +352,7 @@ def test_chap_needs_a_cleartext_password(
     assert chap_request(clear_user, PASSWORD) == ACCESS_ACCEPT
     assert chap_request(clear_user, "wrong-password") == ACCESS_REJECT
     assert chap_request(crypt_user, PASSWORD) == ACCESS_REJECT
-    lines = _lines(daemon / "authentication.log")
+    lines = _lines(daemon, "authentication")
     assert any("radius chap login succeeded" in line for line in lines), lines
 
 

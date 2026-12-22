@@ -46,14 +46,26 @@ function getTacacsNgSettingsQueryOptions() {
 }
 
 // RADIUS fields belong to the RADIUS page (/radius). They are kept out of this
-// form so its PUT, which is partial, never writes them back stale.
+// form so its PUT, which is partial, never writes them back stale. The log
+// destinations follow TACACS_LOG_DIRECTORY and are shown read-only (#465).
 type NgSettingsForm = Omit<
   TacacsNgSettingUpdate,
   | "radius_enabled"
   | "radius_auth_port"
   | "radius_acct_port"
   | "radius_dictionary_extra"
+  | "access_logfile_destination"
+  | "authentication_logfile_destination"
+  | "authorization_logfile_destination"
+  | "accounting_logfile_destination"
 >
+
+const LOG_DESTINATIONS = [
+  ["Access Logs Destination", "access_logfile_destination"],
+  ["Authentication Logs Destination", "authentication_logfile_destination"],
+  ["Authorization Logs Destination", "authorization_logfile_destination"],
+  ["Accounting Logs Destination", "accounting_logfile_destination"],
+] as const
 
 function toForm(settings: TacacsNgSettingPublic): NgSettingsForm {
   const {
@@ -61,6 +73,10 @@ function toForm(settings: TacacsNgSettingPublic): NgSettingsForm {
     radius_auth_port: _auth,
     radius_acct_port: _acct,
     radius_dictionary_extra: _dictionary,
+    access_logfile_destination: _access,
+    authentication_logfile_destination: _authentication,
+    authorization_logfile_destination: _authorization,
+    accounting_logfile_destination: _accounting,
     ...rest
   } = settings
   return rest
@@ -100,10 +116,6 @@ function TacacsNgSettingsForm() {
       instances_min: 1,
       instances_max: 10,
       background: "no",
-      access_logfile_destination: "",
-      authentication_logfile_destination: "",
-      authorization_logfile_destination: "",
-      accounting_logfile_destination: "",
       remote_syslog_destination: "",
       login_backend: "mavis",
       user_backend: "mavis",
@@ -539,7 +551,7 @@ function TacacsNgSettingsForm() {
                   Logging Configuration
                 </Heading>
                 <Text fontSize="xs" color="fg.muted">
-                  Set dynamic directory/file logging structures for AAA events.
+                  Log time zone and where tac_plus-ng writes its AAA logs.
                 </Text>
               </Box>
 
@@ -564,42 +576,16 @@ function TacacsNgSettingsForm() {
                 borderRadius="lg"
                 bg="bg.subtle"
               >
-                <Field
-                  label="Access Logs Destination"
-                  errorText={errors.access_logfile_destination?.message}
-                >
-                  <Input
-                    {...register("access_logfile_destination")}
-                    placeholder="/var/log/tac_plus/access-%Y-%m-%d.log"
-                  />
-                </Field>
-                <Field
-                  label="Authentication Logs Destination"
-                  errorText={errors.authentication_logfile_destination?.message}
-                >
-                  <Input
-                    {...register("authentication_logfile_destination")}
-                    placeholder="/var/log/tac_plus/auth-%Y-%m-%d.log"
-                  />
-                </Field>
-                <Field
-                  label="Authorization Logs Destination"
-                  errorText={errors.authorization_logfile_destination?.message}
-                >
-                  <Input
-                    {...register("authorization_logfile_destination")}
-                    placeholder="/var/log/tac_plus/authz-%Y-%m-%d.log"
-                  />
-                </Field>
-                <Field
-                  label="Accounting Logs Destination"
-                  errorText={errors.accounting_logfile_destination?.message}
-                >
-                  <Input
-                    {...register("accounting_logfile_destination")}
-                    placeholder="/var/log/tac_plus/acct-%Y-%m-%d.log"
-                  />
-                </Field>
+                <Text fontSize="xs" color="fg.muted">
+                  Set by the TACACS_LOG_DIRECTORY environment variable, the
+                  directory statistics, alerts, SIEM and the TACACS Logs page
+                  read. Change it there and restart the backend.
+                </Text>
+                {LOG_DESTINATIONS.map(([label, field]) => (
+                  <Field key={field} label={label}>
+                    <Input value={settings?.[field] ?? ""} readOnly />
+                  </Field>
+                ))}
               </VStack>
 
               <Field

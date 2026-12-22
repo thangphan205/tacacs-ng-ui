@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlmodel import Session, create_engine, select
 
 from app.core.config import settings
+from app.core.log_paths import log_destinations
 from app.core.security import encrypt_secret
 from app.crud import profilescripts as profilescripts_crud
 from app.crud import rulesets as rulesets_crud
@@ -321,10 +322,7 @@ def init_db(session: Session) -> None:
             instances_min=settings.INSTANCES_MIN,
             instances_max=settings.INSTANCES_MAX,
             background=settings.BACKGROUND,
-            access_logfile_destination=settings.ACCESS_LOG_DESTINATION,
-            authentication_logfile_destination=settings.AUTHENTICATION_LOG_DESTINATION,
-            authorization_logfile_destination=settings.AUTHORIZATION_LOG_DESTINATION,
-            accounting_logfile_destination=settings.ACCOUNTING_LOG_DESTINATION,
+            **log_destinations(),
             login_backend=settings.LOGIN_BACKEND,
             user_backend=settings.USER_BACKEND,
             pap_backend=settings.PAP_BACKEND,

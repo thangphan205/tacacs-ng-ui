@@ -490,7 +490,7 @@ Tất cả biến với giá trị mặc định (từ `.env.example`):
 | `SMTP_USER` | *(tùy chọn)* | SMTP username |
 | `SMTP_PASSWORD` | *(tùy chọn)* | SMTP password |
 | `EMAILS_FROM_EMAIL` | *(tùy chọn)* | Địa chỉ gửi |
-| `TACACS_LOG_DIRECTORY` | `/var/log/tacacs/` | Nơi tac_plus-ng ghi log auth/authz/acct |
+| `TACACS_LOG_DIRECTORY` | `/var/log/tacacs/` | Nơi tac_plus-ng ghi log và nơi thống kê, cảnh báo, SIEM đọc log. Đường dẫn tuyệt đối, không chứa khoảng trắng, dấu nháy, dấu ngoặc nhọn, `#`, `%` hay `\`. Phải khớp với volume log và giống nhau trên mọi node HA |
 | `SENTRY_DSN` | *(tùy chọn)* | Sentry error tracking DSN |
 | `GOOGLE_CLIENT_ID` | *(tùy chọn)* | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | *(tùy chọn)* | Google OAuth client secret |

@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlmodel import Session, SQLModel, col, func, select
 
+from app.core.log_paths import with_log_destinations
 from app.crud import profiles as profiles_crud
 from app.crud import rulesets as rulesets_crud
 from app.crud import tacacs_configs as tacacs_configs_crud
@@ -178,7 +179,7 @@ def get_tacacs_settings(*, session: Session) -> dict[str, Any]:
     row = session.exec(select(TacacsNgSetting).limit(1)).first()
     if row is None:
         raise LookupError("No TACACS NG settings row exists yet.")
-    return row.model_dump(mode="json")
+    return with_log_destinations(row.model_dump(mode="json"))
 
 
 def _redact(session: Session, text: str) -> tuple[str, int]:

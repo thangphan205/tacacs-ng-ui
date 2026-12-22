@@ -1,5 +1,4 @@
 import ipaddress
-import os
 import re
 import uuid
 from datetime import date, datetime, timezone
@@ -17,8 +16,8 @@ from pydantic import (
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Column, Field, Relationship, SQLModel
 
-from app.core.config import settings
 from app.core.config_names import check_action, check_config_name, normalize_member
+from app.core.log_paths import check_destination, log_destination, log_destinations
 from app.core.radius_dictionary import normalize_radius_dictionary
 from app.core.raw_script import check_profile_name, normalize_raw_script
 
@@ -217,24 +216,16 @@ class TacacsNgSettingBase(SQLModel):
     instances_min: int = Field(default=1)
     instances_max: int = Field(default=10)
     background: str = Field(default="no")
-    access_logfile_destination: str = Field(
-        default=os.path.join(settings.TACACS_LOG_DIRECTORY, "%Y/%m/access-%Y-%m-%d.log")
-    )
+    # Kept for compatibility, decided by TACACS_LOG_DIRECTORY (#465): the
+    # generator and the API use app/core/log_paths, never these stored values.
+    access_logfile_destination: str = Field(default=log_destination("access"))
     authentication_logfile_destination: str = Field(
-        default=os.path.join(
-            settings.TACACS_LOG_DIRECTORY, "%Y/%m/authentication-%Y-%m-%d.log"
-        )
+        default=log_destination("authentication")
     )
     authorization_logfile_destination: str = Field(
-        default=os.path.join(
-            settings.TACACS_LOG_DIRECTORY, "%Y/%m/authorization-%Y-%m-%d.log"
-        )
+        default=log_destination("authorization")
     )
-    accounting_logfile_destination: str = Field(
-        default=os.path.join(
-            settings.TACACS_LOG_DIRECTORY, "%Y/%m/accounting-%Y-%m-%d.log"
-        )
-    )
+    accounting_logfile_destination: str = Field(default=log_destination("accounting"))
     login_backend: str = Field(default="mavis")
     user_backend: str = Field(default="mavis")
     pap_backend: str = Field(default="mavis")
@@ -297,6 +288,16 @@ def check_radius_ports(setting: "TacacsNgSettingBase") -> None:
 
 
 class TacacsNgSettingCreate(TacacsNgSettingBase):
+    @field_validator(
+        "access_logfile_destination",
+        "authentication_logfile_destination",
+        "authorization_logfile_destination",
+        "accounting_logfile_destination",
+    )
+    @classmethod
+    def _check_log_destination(cls, v: str, info: ValidationInfo) -> str:
+        return check_destination(info.field_name, v)
+
     @field_validator("remote_syslog_destination")
     @classmethod
     def _check_remote_syslog(cls, v: str) -> str:
@@ -316,6 +317,16 @@ class TacacsNgSettingCreate(TacacsNgSettingBase):
 # Validated on Create/Update only: Public and the table model also inherit
 # Base, and a stored value must stay readable even if the rules tighten.
 class TacacsNgSettingUpdate(TacacsNgSettingBase):
+    @field_validator(
+        "access_logfile_destination",
+        "authentication_logfile_destination",
+        "authorization_logfile_destination",
+        "accounting_logfile_destination",
+    )
+    @classmethod
+    def _check_log_destination(cls, v: str, info: ValidationInfo) -> str:
+        return check_destination(info.field_name, v)
+
     @field_validator("remote_syslog_destination")
     @classmethod
     def _check_remote_syslog(cls, v: str) -> str:
@@ -337,6 +348,14 @@ class TacacsNgSettingPublic(TacacsNgSettingBase):
     id: uuid.UUID
     created_at: datetime
     updated_at: datetime
+
+    # Report what the generated config writes to, not a stored value that
+    # no longer decides anything (#465).
+    @model_validator(mode="after")
+    def _derived_log_destinations(self) -> "TacacsNgSettingPublic":
+        for field, value in log_destinations().items():
+            setattr(self, field, value)
+        return self
 
 
 class TacacsNgSettingsPublic(SQLModel):

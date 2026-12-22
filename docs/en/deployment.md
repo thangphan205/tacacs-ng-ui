@@ -491,7 +491,7 @@ All variables with their defaults (from `.env.example`):
 | `SMTP_USER` | *(optional)* | SMTP username |
 | `SMTP_PASSWORD` | *(optional)* | SMTP password |
 | `EMAILS_FROM_EMAIL` | *(optional)* | Sender address |
-| `TACACS_LOG_DIRECTORY` | `/var/log/tacacs/` | Where tac_plus-ng writes auth/authz/acct logs |
+| `TACACS_LOG_DIRECTORY` | `/var/log/tacacs/` | Where tac_plus-ng writes its logs and where statistics, alerts and SIEM read them. Absolute path without whitespace, quotes, braces, `#`, `%` or `\`. Must match the log volume mount and be the same on every HA node |
 | `SENTRY_DSN` | *(optional)* | Sentry error tracking DSN |
 | `GOOGLE_CLIENT_ID` | *(optional)* | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | *(optional)* | Google OAuth client secret |
