@@ -211,6 +211,28 @@ def test_authentication_statistics_attribute_lines_to_the_right_source(
     assert failed == {("alice", "192.0.2.20", "192.0.2.20"): 1}
 
 
+@pytest.mark.parametrize("log_dir", ["/var/log/tacacs", "/var/log/tacacs/"])
+def test_build_log_file_path_ignores_trailing_slash(log_dir: str) -> None:
+    # #463: without a trailing slash the year was glued onto the directory.
+    assert (
+        build_log_file_path(DAY, "authentication", log_dir)
+        == "/var/log/tacacs/2026/11/authentication-2026-11-08.log"
+    )
+
+
+def test_build_log_file_path_keeps_percent_in_directory() -> None:
+    assert (
+        build_log_file_path(DAY, "accounting", "/logs/%Y")
+        == "/logs/%Y/2026/11/accounting-2026-11-08.log"
+    )
+
+
+def test_statistics_read_a_directory_without_trailing_slash(tmp_path: Path) -> None:
+    _write(tmp_path, "authentication", AUTH_EMPTY_PORT)
+    ok, _failed = parse_authentication_logs(DAY, str(tmp_path))
+    assert ok == {("collector", "192.0.2.10", "198.51.100.4"): 1}
+
+
 def test_authorization_statistics_count_every_line(tmp_path: Path) -> None:
     log_dir = _write(
         tmp_path,

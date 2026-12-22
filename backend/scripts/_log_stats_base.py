@@ -92,8 +92,19 @@ def parse_log_date(value: str) -> date:
 
 
 def build_log_file_path(target_date: date, log_type: str, log_directory: str) -> str:
-    """Construct log file path: {log_directory}/{YYYY}/{MM}/{log_type}-YYYY-MM-DD.log"""
-    return target_date.strftime(f"{log_directory}%Y/%m/{log_type}-%Y-%m-%d.log")
+    """
+    Construct log file path: {log_directory}/{YYYY}/{MM}/{log_type}-YYYY-MM-DD.log
+
+    Joined, not concatenated, so a directory without a trailing slash works
+    (#463); the date parts are formatted on their own so a ``%`` in the
+    directory is never read as a strftime directive.
+    """
+    return os.path.join(
+        log_directory,
+        target_date.strftime("%Y"),
+        target_date.strftime("%m"),
+        f"{log_type}-{target_date.isoformat()}.log",
+    )
 
 
 # ---------------------------------------------------------------------------

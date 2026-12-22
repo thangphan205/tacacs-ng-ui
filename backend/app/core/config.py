@@ -143,15 +143,17 @@ class Settings(BaseSettings):
     RADIUS_ENABLED: bool = False
     RADIUS_AUTH_PORT: int = 1812
     RADIUS_ACCT_PORT: int = 1813
-    ACCESS_LOG_DESTINATION: str = TACACS_LOG_DIRECTORY + "%Y/%m/access-%Y-%m-%d.log"
-    AUTHENTICATION_LOG_DESTINATION: str = (
-        TACACS_LOG_DIRECTORY + "%Y/%m/authentication-%Y-%m-%d.log"
+    ACCESS_LOG_DESTINATION: str = os.path.join(
+        TACACS_LOG_DIRECTORY, "%Y/%m/access-%Y-%m-%d.log"
     )
-    AUTHORIZATION_LOG_DESTINATION: str = (
-        TACACS_LOG_DIRECTORY + "%Y/%m/authorization-%Y-%m-%d.log"
+    AUTHENTICATION_LOG_DESTINATION: str = os.path.join(
+        TACACS_LOG_DIRECTORY, "%Y/%m/authentication-%Y-%m-%d.log"
     )
-    ACCOUNTING_LOG_DESTINATION: str = (
-        TACACS_LOG_DIRECTORY + "%Y/%m/accounting-%Y-%m-%d.log"
+    AUTHORIZATION_LOG_DESTINATION: str = os.path.join(
+        TACACS_LOG_DIRECTORY, "%Y/%m/authorization-%Y-%m-%d.log"
+    )
+    ACCOUNTING_LOG_DESTINATION: str = os.path.join(
+        TACACS_LOG_DIRECTORY, "%Y/%m/accounting-%Y-%m-%d.log"
     )
 
     LOGIN_BACKEND: str = "mavis"
