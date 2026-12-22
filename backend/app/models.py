@@ -1,4 +1,5 @@
 import ipaddress
+import os
 import re
 import uuid
 from datetime import date, datetime, timezone
@@ -217,16 +218,22 @@ class TacacsNgSettingBase(SQLModel):
     instances_max: int = Field(default=10)
     background: str = Field(default="no")
     access_logfile_destination: str = Field(
-        default=settings.TACACS_LOG_DIRECTORY + "%Y/%m/access-%Y-%m-%d.log"
+        default=os.path.join(settings.TACACS_LOG_DIRECTORY, "%Y/%m/access-%Y-%m-%d.log")
     )
     authentication_logfile_destination: str = Field(
-        default=settings.TACACS_LOG_DIRECTORY + "%Y/%m/authentication-%Y-%m-%d.log"
+        default=os.path.join(
+            settings.TACACS_LOG_DIRECTORY, "%Y/%m/authentication-%Y-%m-%d.log"
+        )
     )
     authorization_logfile_destination: str = Field(
-        default=settings.TACACS_LOG_DIRECTORY + "%Y/%m/authorization-%Y-%m-%d.log"
+        default=os.path.join(
+            settings.TACACS_LOG_DIRECTORY, "%Y/%m/authorization-%Y-%m-%d.log"
+        )
     )
     accounting_logfile_destination: str = Field(
-        default=settings.TACACS_LOG_DIRECTORY + "%Y/%m/accounting-%Y-%m-%d.log"
+        default=os.path.join(
+            settings.TACACS_LOG_DIRECTORY, "%Y/%m/accounting-%Y-%m-%d.log"
+        )
     )
     login_backend: str = Field(default="mavis")
     user_backend: str = Field(default="mavis")
