@@ -530,10 +530,7 @@ same transaction.
 | `instances_min` | Minimum server process instances |
 | `instances_max` | Maximum server process instances |
 | `background` | Run server in background (`yes`/`no`) |
-| `access_logfile_destination` | Path pattern for access logs (e.g., `/var/log/tacacs/%Y/%m/%d/access.log`) |
-| `authentication_logfile_destination` | Path for authentication logs |
-| `authorization_logfile_destination` | Path for authorization logs |
-| `accounting_logfile_destination` | Path for accounting logs |
+| `*_logfile_destination` | Read-only. Set by the `TACACS_LOG_DIRECTORY` environment variable: `{TACACS_LOG_DIRECTORY}/%Y/%m/<type>-%Y-%m-%d.log`, the files statistics, alerts, SIEM and the TACACS Logs page read |
 | `login_backend` | Backend for login auth (`local`, `mavis`) |
 | `user_backend` | Backend for user lookups |
 | `pap_backend` | Backend for PAP auth |
@@ -1133,7 +1130,7 @@ activate it — that stays a human step. See [MCP Server](mcp-server.md).
 | Changes not taking effect | **Regenerate and activate config** — this is the most common cause |
 | Authentication succeeds but no exec shell | Ensure profile returns `service=exec` and `priv-lvl` attribute |
 | User not in group policy | Confirm user's `member` field matches exact group name |
-| No logs appearing | Check `accounting_logfile_destination` path and directory permissions |
+| No logs appearing | Check `TACACS_LOG_DIRECTORY`, that the log volume is mounted there, and directory permissions |
 | 401/403 on dashboard | Token expired — log out and back in |
 | Config syntax error | Check TACACS Logs for `tac_plus-ng` error output |
 

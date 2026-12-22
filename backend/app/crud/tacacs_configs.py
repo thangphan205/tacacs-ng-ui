@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 
 from app.core.config_names import render_member, renderable_name
 from app.core.host_keys import unused_tacacs_key
+from app.core.log_paths import with_log_destinations
 from app.core.radius_dictionary import (
     builtin_radius_dictionary,
     normalize_radius_dictionary,
@@ -281,7 +282,9 @@ def generate_tacacs_ng_config(
 
     statement = select(TacacsNgSetting).limit(1)
     tacacs_ng_basic = session.exec(statement).first()
-    tacacs_ng_info = tacacs_ng_basic.model_dump()
+    # Log destinations come from TACACS_LOG_DIRECTORY, the place every log
+    # reader looks, never from the stored columns (#465).
+    tacacs_ng_info = with_log_destinations(tacacs_ng_basic.model_dump())
 
     mavises_template = generate_tacacs_mavis_setting(session=session)
 

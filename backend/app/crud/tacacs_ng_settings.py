@@ -2,6 +2,7 @@ from typing import Any
 
 from sqlmodel import Session, select
 
+from app.core.log_paths import log_destinations
 from app.models import (
     TacacsNgSetting,
     TacacsNgSettingBase,
@@ -40,7 +41,9 @@ def update_tacacs_ng(
             {**db_tacacs_ng.model_dump(), **tacacs_ng_data}
         )
     )
-    db_tacacs_ng.sqlmodel_update(tacacs_ng_data)
+    # Stored destinations no longer decide anything (#465); bring a row saved
+    # before that into line so the audit log and the database agree.
+    db_tacacs_ng.sqlmodel_update({**tacacs_ng_data, **log_destinations()})
     session.add(db_tacacs_ng)
     session.commit()
     session.refresh(db_tacacs_ng)

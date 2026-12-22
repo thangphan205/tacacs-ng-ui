@@ -20,10 +20,6 @@ def test_generate_config_filtering(db: Session) -> None:
             instances_min=1,
             instances_max=5,
             background=True,
-            access_logfile_destination="/var/log/tacacs_access.log",
-            authentication_logfile_destination="/var/log/tacacs_auth.log",
-            authorization_logfile_destination="/var/log/tacacs_authz.log",
-            accounting_logfile_destination="/var/log/tacacs_acct.log",
         )
         db.add(setting)
         db.commit()

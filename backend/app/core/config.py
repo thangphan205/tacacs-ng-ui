@@ -1,9 +1,11 @@
 import os
+import re
 import secrets
 import warnings
 from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     AnyUrl,
     BeforeValidator,
     EmailStr,
@@ -15,6 +17,23 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing_extensions import Self
+
+# The directory goes unquoted into the generated config, and tac_plus-ng runs
+# each destination through strftime while the log readers do not: a "%" would
+# send the writer and the readers to different files again (#465).
+_UNSAFE_LOG_DIRECTORY = re.compile(r"""[\s{}"'#%\\]""")
+
+
+def check_log_directory(value: str) -> str:
+    """Refuse a TACACS_LOG_DIRECTORY the generated config cannot carry as is."""
+    if not os.path.isabs(value):
+        raise ValueError(f"TACACS_LOG_DIRECTORY must be an absolute path: {value!r}")
+    if _UNSAFE_LOG_DIRECTORY.search(value):
+        raise ValueError(
+            "TACACS_LOG_DIRECTORY must not contain whitespace, quotes, braces, "
+            f"'#', '%' or a backslash: {value!r}"
+        )
+    return value
 
 
 def parse_cors(v: Any) -> list[str] | str:
@@ -132,7 +151,12 @@ class Settings(BaseSettings):
     INSTANCES_MIN: int = 1
     INSTANCES_MAX: int = 10
     BACKGROUND: str = "no"
-    TACACS_LOG_DIRECTORY: str = "/var/log/tacacs/"
+    # The one place log locations come from: the generated config writes to,
+    # and every reader looks in, {dir}/%Y/%m/<type>-%Y-%m-%d.log
+    # (app/core/log_paths.py). Must be the same on every HA node.
+    TACACS_LOG_DIRECTORY: Annotated[str, AfterValidator(check_log_directory)] = (
+        "/var/log/tacacs/"
+    )
     # IANA tz name, e.g. "Asia/Ho_Chi_Minh". Seeds TacacsNgSetting.timezone, the
     # day boundary of AAA statistics. Defaults to TZ, the zone tac_plus-ng in
     # this container names its log files in; a fixed "UTC" default ignored a
@@ -143,19 +167,6 @@ class Settings(BaseSettings):
     RADIUS_ENABLED: bool = False
     RADIUS_AUTH_PORT: int = 1812
     RADIUS_ACCT_PORT: int = 1813
-    ACCESS_LOG_DESTINATION: str = os.path.join(
-        TACACS_LOG_DIRECTORY, "%Y/%m/access-%Y-%m-%d.log"
-    )
-    AUTHENTICATION_LOG_DESTINATION: str = os.path.join(
-        TACACS_LOG_DIRECTORY, "%Y/%m/authentication-%Y-%m-%d.log"
-    )
-    AUTHORIZATION_LOG_DESTINATION: str = os.path.join(
-        TACACS_LOG_DIRECTORY, "%Y/%m/authorization-%Y-%m-%d.log"
-    )
-    ACCOUNTING_LOG_DESTINATION: str = os.path.join(
-        TACACS_LOG_DIRECTORY, "%Y/%m/accounting-%Y-%m-%d.log"
-    )
-
     LOGIN_BACKEND: str = "mavis"
     USER_BACKEND: str = "mavis"
     PAP_BACKEND: str = "mavis"

@@ -382,7 +382,7 @@ lại trong cùng một transaction.
 | `ipv6_enabled` | Bật listener IPv6 |
 | `instances_min` / `instances_max` | Số tiến trình server tối thiểu/tối đa |
 | `background` | Chạy server ở nền (`yes`/`no`) |
-| `*_logfile_destination` | Đường dẫn file log (hỗ trợ `%Y/%m/%d` để phân chia theo ngày) |
+| `*_logfile_destination` | Chỉ đọc. Lấy từ biến môi trường `TACACS_LOG_DIRECTORY`: `{TACACS_LOG_DIRECTORY}/%Y/%m/<type>-%Y-%m-%d.log`, cũng là nơi thống kê, cảnh báo, SIEM và trang TACACS Logs đọc |
 | `login_backend` | Backend xác thực đăng nhập (`local`, `mavis`) |
 | `pap_backend` | Backend cho PAP auth |
 
@@ -786,7 +786,7 @@ Chèn các khối cấu hình `tac_plus-ng` thô không được UI hỗ trợ.
 | Thay đổi không có hiệu lực | **Tạo lại và kích hoạt config** — đây là nguyên nhân phổ biến nhất |
 | Xác thực thành công nhưng không vào được shell | Đảm bảo profile trả về `service=exec` và thuộc tính `priv-lvl` |
 | Người dùng không áp dụng được chính sách nhóm | Kiểm tra trường `member` của người dùng khớp chính xác tên nhóm |
-| Không có log | Kiểm tra đường dẫn `accounting_logfile_destination` và quyền thư mục |
+| Không có log | Kiểm tra `TACACS_LOG_DIRECTORY`, volume log có được mount tại đó không, và quyền thư mục |
 | Lỗi 401/403 trên dashboard | Token hết hạn — đăng xuất và đăng nhập lại |
 | Lỗi cú pháp config | Xem TACACS Logs để biết thông báo lỗi từ `tac_plus-ng` |
 
