@@ -236,7 +236,31 @@ def custom_generate_unique_id(route: APIRoute) -> str:
 
 
 if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
-    sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)
+    # sentry-sdk 3.x removed enable_tracing and send_default_pii. data_collection
+    # defaults gather more than send_default_pii=False did (user identity, request
+    # bodies, more headers), so restore the restrictive behaviour explicitly.
+    _SENSITIVE_TERMS = ["forwarded", "-ip", "remote-", "via", "-user"]
+    sentry_sdk.init(
+        dsn=str(settings.SENTRY_DSN),
+        traces_sample_rate=1.0,
+        data_collection={
+            "user_info": False,
+            "http_bodies": [],
+            "graphql": {"document": False, "variables": False},
+            "gen_ai": {"inputs": False, "outputs": False},
+            "mcp": {"inputs": False, "outputs": False},
+            "database_query_data": False,
+            "queues": False,
+            "http_headers": {
+                "request": {"mode": "denylist", "terms": _SENSITIVE_TERMS}
+            },
+            "cookies": {"mode": "denylist", "terms": _SENSITIVE_TERMS},
+            "url_query_params": {"mode": "denylist", "terms": _SENSITIVE_TERMS},
+            # 3.x no longer scrubs locals by default; this app handles passwords
+            # and TACACS+ keys, so keep denylist scrubbing on.
+            "stack_frame_variables": {"mode": "denylist"},
+        },
+    )
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
