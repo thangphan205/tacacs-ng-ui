@@ -81,7 +81,7 @@ dependencies = [
     { name = "pyjwt" },
     { name = "python-multipart" },
     { name = "scikit-learn" },
-    { name = "sentry-sdk", extra = ["fastapi"] },
+    { name = "sentry-sdk" },
     { name = "sqlmodel" },
     { name = "tenacity" },
     { name = "tzdata" },
@@ -119,7 +119,7 @@ requires-dist = [
     { name = "pyjwt", specifier = ">=2.15.1,<3.0.0" },
     { name = "python-multipart", specifier = ">=0.0.33,<1.0.0" },
     { name = "scikit-learn", specifier = ">=1.9.1,<2.0.0" },
-    { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=2.68.0,<3.0.0" },
+    { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0,<4.0.0" },
     { name = "sqlmodel", specifier = "==0.0.50" },
     { name = "tenacity", specifier = ">=9.2.1,<10.0.0" },
     { name = "tzdata", specifier = ">=2025.1" },
@@ -2587,20 +2587,15 @@ wheels = [
 
 [[package]]
 name = "sentry-sdk"
-version = "2.68.0"
+version = "3.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5b/94/23b7dd072acb9628907bd3f4fbf61794a7b12a9db8f33c1276f70ae5ac92/sentry_sdk-2.68.0.tar.gz", hash = "sha256:648c58e9887311a03470a41539e24bdbbf64a30ca4f5336f7e3dcc87276400b3", size = 1008854, upload-time = "2026-08-13T09:06:21.268Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0c/35/9e197be685a532adcb86a4cf7f791b2a590e072b9b65389429e5fdec9c47/sentry_sdk-3.1.0.tar.gz", hash = "sha256:f1c58b825e0399a75b79b624011ad68df74569c4da6b7095d938d5b04639668b", size = 901765, upload-time = "2026-12-10T09:07:44.605Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7d/9b/e2421d08956d0bc4691d995393d835e563886bff499d8fb10fdefae85a8d/sentry_sdk-2.68.0-py3-none-any.whl", hash = "sha256:538e56c2d03679d42f7c0cb5f1af73a7a510b00abc7e296c13ac49b107b713a4", size = 518670, upload-time = "2026-08-13T09:06:19.735Z" },
-]
-
-[package.optional-dependencies]
-fastapi = [
-    { name = "fastapi" },
+    { url = "https://files.pythonhosted.org/packages/73/e0/613112f430dbb739b3e467ce4211092402f7dcd46f2c656ef2bbcdf136cb/sentry_sdk-3.1.0-py3-none-any.whl", hash = "sha256:9fb72ef170a4f59c82e7f4ff01232beefc0160c1cd0eca713c4dac4e0d2a0687", size = 482897, upload-time = "2026-12-10T09:07:43.418Z" },
 ]
 
 [[package]]
