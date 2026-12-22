@@ -39,3 +39,8 @@ updates:
       interval: weekly
     commit-message:
       prefix: ⬆
+    ignore:
+      # A major PostgreSQL upgrade needs pg_upgrade or dump/restore of the
+      # data volume, and HA standbys must run the same major (see #458).
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
