@@ -39,6 +39,8 @@ interface ProvidersStatus {
   keycloak: boolean
   ldap: boolean
   microsoft: boolean
+  oidc: boolean
+  oidc_display_name?: string
   passkey: boolean
   password_login: boolean
   open_registration: boolean
@@ -198,6 +200,8 @@ function Login() {
     keycloak: false,
     ldap: false,
     microsoft: false,
+    oidc: false,
+    oidc_display_name: "OIDC",
     passkey: false,
     // Shown until the status says otherwise, as before LDAP existed.
     password_login: true,
@@ -257,6 +261,25 @@ function Login() {
         `${apiBaseUrl()}/api/v1/oauth/microsoft/authorize`,
         { credentials: "include" },
       )
+      const data = await res.json()
+      if (!res.ok || !data.url) {
+        handleError({ status: res.status, body: data } as never)
+        return
+      }
+      window.location.href = data.url
+    } catch {
+      handleError({
+        status: 0,
+        body: { detail: "Could not reach the server." },
+      } as never)
+    }
+  }
+
+  const handleOidcLogin = async () => {
+    try {
+      const res = await fetch(`${apiBaseUrl()}/api/v1/oauth/oidc/authorize`, {
+        credentials: "include",
+      })
       const data = await res.json()
       if (!res.ok || !data.url) {
         handleError({ status: res.status, body: data } as never)
@@ -351,6 +374,7 @@ function Login() {
     providers.google ||
     providers.keycloak ||
     providers.microsoft ||
+    providers.oidc ||
     providers.passkey
 
   return (
@@ -473,6 +497,18 @@ function Login() {
             >
               <FaMicrosoft />
               Sign in with Microsoft
+            </Button>
+          )}
+
+          {providers.oidc && (
+            <Button
+              variant="outline"
+              size="md"
+              onClick={handleOidcLogin}
+              type="button"
+              w="full"
+            >
+              Sign in with {providers.oidc_display_name || "OIDC"}
             </Button>
           )}
 

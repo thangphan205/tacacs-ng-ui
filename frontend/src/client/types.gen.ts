@@ -4400,6 +4400,66 @@ export type OauthMicrosoftCallbackResponses = {
     200: unknown;
 };
 
+export type OauthOidcAuthorizeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/oauth/oidc/authorize';
+};
+
+export type OauthOidcAuthorizeResponses = {
+    /**
+     * Response Oauth-Oidc Authorize
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: string;
+    };
+};
+
+export type OauthOidcAuthorizeResponse = OauthOidcAuthorizeResponses[keyof OauthOidcAuthorizeResponses];
+
+export type OauthOidcCallbackData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * State
+         */
+        state: string;
+        /**
+         * Code
+         */
+        code?: string | null;
+        /**
+         * Error
+         */
+        error?: string | null;
+        /**
+         * Error Description
+         */
+        error_description?: string | null;
+    };
+    url: '/api/v1/oauth/oidc/callback';
+};
+
+export type OauthOidcCallbackErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type OauthOidcCallbackError = OauthOidcCallbackErrors[keyof OauthOidcCallbackErrors];
+
+export type OauthOidcCallbackResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type PasskeysRegisterBeginData = {
     body?: never;
     path?: never;
@@ -4708,7 +4768,7 @@ export type AuthProvidersAuthProvidersStatusResponses = {
      * Successful Response
      */
     200: {
-        [key: string]: boolean;
+        [key: string]: boolean | string;
     };
 };
 

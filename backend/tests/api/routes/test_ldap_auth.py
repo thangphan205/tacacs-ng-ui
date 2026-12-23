@@ -642,13 +642,22 @@ def test_single_sign_on_never_links_or_admits_an_ldap_account(db: Session) -> No
         microsoft_id="m-1",
         allow_email_link=True,
     )
-    for user in (google, keycloak, microsoft):
+    oidc = users_crud.get_or_create_oidc_user(
+        session=db, email=alice.email, full_name=None, oidc_id="o-1"
+    )
+    for user in (google, keycloak, microsoft, oidc):
         assert user is not None
         with pytest.raises(HTTPException) as exc:
             _refuse_ldap_account(user)
         assert exc.value.status_code == 403
     db.refresh(alice)
-    assert (alice.google_id, alice.keycloak_id, alice.microsoft_id) == (
+    assert (
+        alice.google_id,
+        alice.keycloak_id,
+        alice.microsoft_id,
+        alice.oidc_id,
+    ) == (
+        None,
         None,
         None,
         None,

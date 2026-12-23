@@ -94,6 +94,7 @@ class User(UserBase, TimestampModel, table=True):
     google_id: str | None = Field(default=None, index=True, unique=True)
     keycloak_id: str | None = Field(default=None, index=True, unique=True)
     microsoft_id: str | None = Field(default=None, index=True, unique=True)
+    oidc_id: str | None = Field(default=None, index=True, unique=True)
     ldap_id: str | None = Field(default=None, index=True, unique=True)
     password_login_disabled: bool = Field(default=False)
     last_login_at: datetime | None = Field(sa_type=TZ_DATETIME, default=None)
@@ -116,6 +117,8 @@ class User(UserBase, TimestampModel, table=True):
             methods.append("Keycloak")
         if self.microsoft_id:
             methods.append("Microsoft")
+        if self.oidc_id:
+            methods.append("OIDC")
         if self.ldap_id:
             methods.append("LDAP")
         if self.webauthn_credentials:

@@ -236,6 +236,14 @@ class Settings(BaseSettings):
     MICROSOFT_TENANT: str = "common"
     MICROSOFT_REDIRECT_URI: str = ""
 
+    # Generic OpenID Connect (OIDC via .well-known/openid-configuration)
+    OIDC_DISCOVERY_URL: str = ""
+    OIDC_CLIENT_ID: str = ""
+    OIDC_CLIENT_SECRET: str = ""
+    OIDC_REDIRECT_URI: str = ""
+    OIDC_SCOPES: str = "openid email profile"
+    OIDC_DISPLAY_NAME: str = "OIDC"
+
     # LDAP / Active Directory (Web UI Authentication)
     LDAP_PROVIDER_TYPE: str = "freeipa"
     LDAP_HOSTS: str = ""

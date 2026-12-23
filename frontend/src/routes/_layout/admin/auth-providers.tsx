@@ -23,6 +23,7 @@ import { FcGoogle } from "react-icons/fc"
 import {
   LuCheck,
   LuFingerprint,
+  LuGlobe,
   LuKeyRound,
   LuLock,
   LuServer,
@@ -57,6 +58,7 @@ type ProviderId =
   | "google"
   | "keycloak"
   | "microsoft"
+  | "oidc"
   | "ldap"
   | "passkey"
   | "password"
@@ -135,6 +137,40 @@ const microsoftFields: FieldDef[] = [
     "microsoft",
     "your Microsoft Entra App Registration (Authentication → Web)",
   ),
+  requireApprovalField,
+]
+
+const oidcFields: FieldDef[] = [
+  {
+    key: "display_name",
+    label: "Provider Display Name",
+    placeholder: "Authentik, Authelia, Okta, ...",
+    defaultValue: "OIDC",
+    hint: "Shown on the login button (e.g., 'Sign in with Authentik').",
+  },
+  {
+    key: "discovery_url",
+    label: "Issuer / Discovery URL",
+    placeholder:
+      "https://auth.example.com/application/o/tacacs-ng-ui/.well-known/openid-configuration",
+    mono: true,
+    hint: "Paste either your IdP's Issuer URL or full .well-known/openid-configuration URL.",
+  },
+  {
+    key: "client_id",
+    label: "Client ID",
+    placeholder: "tacacs-ng-ui",
+    mono: true,
+  },
+  {
+    key: "scopes",
+    label: "Scopes",
+    placeholder: "openid email profile",
+    defaultValue: "openid email profile",
+    mono: true,
+    hint: "Space-separated scopes requested at sign-in ('openid' is always included).",
+  },
+  redirectUriField("oidc", "your OIDC provider (Redirect / Callback URIs)"),
   requireApprovalField,
 ]
 
@@ -283,6 +319,10 @@ function AuthProvidersPage() {
     queryKey: ["auth-provider", "microsoft"],
     queryFn: () => fetchProvider("microsoft"),
   })
+  const { data: oidcData } = useQuery({
+    queryKey: ["auth-provider", "oidc"],
+    queryFn: () => fetchProvider("oidc"),
+  })
   const { data: ldapData } = useQuery({
     queryKey: ["auth-provider", "ldap"],
     queryFn: () => fetchProvider("ldap"),
@@ -366,6 +406,14 @@ function AuthProvidersPage() {
       icon: <FaMicrosoft />,
       iconColor: "blue.600",
       enabled: microsoftData?.enabled,
+    },
+    {
+      id: "oidc",
+      name: "Generic OIDC",
+      subtitle: "Authentik, Authelia, Okta...",
+      icon: <LuGlobe />,
+      iconColor: "cyan.600",
+      enabled: oidcData?.enabled,
     },
   ]
 
@@ -585,6 +633,26 @@ function AuthProvidersPage() {
                 "Open Microsoft Entra Admin Center → App registrations → New registration.",
                 "Select Web platform and paste the Authorized Redirect URI above.",
                 "Under Certificates & secrets, create a New client secret and paste its Value (not Secret ID) above.",
+              ]}
+            />
+          )}
+
+          {selectedProvider === "oidc" && (
+            <AuthProviderCard
+              provider="oidc"
+              secretAfter="client_id"
+              title="Generic OpenID Connect (OIDC)"
+              description="Connect any OIDC-compliant provider (Authentik, Authelia, Okta, Auth0, Zitadel, Pocket ID, Dex) via .well-known/openid-configuration discovery."
+              icon={
+                <Box color="cyan.600">
+                  <LuGlobe />
+                </Box>
+              }
+              fields={oidcFields}
+              setupNotes={[
+                "Create an OAuth2 / OpenID Connect application in your identity provider (Authorization Code flow, Confidential client).",
+                "Register the Authorized Redirect URI above in your provider's allowed Redirect / Callback URIs.",
+                "Paste your provider's Issuer URL or .well-known/openid-configuration URL (e.g., https://auth.example.com/application/o/<slug>/ in Authentik), along with Client ID and Client Secret.",
               ]}
             />
           )}

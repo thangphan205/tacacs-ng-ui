@@ -9,6 +9,10 @@ from app.api.deps import (
     get_client_ip,
     get_current_active_superuser,
 )
+from app.api.routes.oauth import (
+    clear_oidc_discovery_cache,
+    normalize_oidc_discovery_url,
+)
 from app.core.config import settings
 from app.core.ldap_auth import (
     LDAP_PROVIDER_PRESETS,
@@ -33,7 +37,7 @@ from app.models import (
 
 router = APIRouter(prefix="/admin/auth-providers", tags=["admin"])
 
-_VALID_PROVIDERS = {"google", "keycloak", "ldap", "microsoft", "passkey"}
+_VALID_PROVIDERS = {"google", "keycloak", "ldap", "microsoft", "oidc", "passkey"}
 
 _LDAP_SECRET_REQUIRED = (
     "The servers, Bind DN or TLS settings differ from the saved configuration. "
@@ -197,6 +201,13 @@ def update_auth_provider(
 ) -> Any:
     if provider not in _VALID_PROVIDERS:
         raise HTTPException(status_code=404, detail="Unknown provider")
+    if provider == "oidc" and body.config is not None:
+        raw_discovery = str(body.config.get("discovery_url") or "").strip()
+        if raw_discovery:
+            try:
+                normalize_oidc_discovery_url(raw_discovery)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
     if provider == "ldap":
         _refuse_invalid_ldap_servers(body.config)
         if (
@@ -250,6 +261,8 @@ def update_auth_provider(
         new_values=_provider_snapshot(public),
         description="Secret changed" if body.secret else None,
     )
+    if provider == "oidc":
+        clear_oidc_discovery_cache()
     if provider == "ldap":
         return auth_providers_crud.ldap_public(session=session)
     return public
@@ -271,8 +284,9 @@ _STATUS_ROUTER = APIRouter(prefix="/auth-providers", tags=["auth-providers"])
 
 
 @_STATUS_ROUTER.get("/status")
-def auth_providers_status(session: SessionDep) -> dict[str, bool]:
+def auth_providers_status(session: SessionDep) -> dict[str, bool | str]:
     rows = auth_providers_crud.get_all_provider_configs(session=session)
+    rows_by_provider = {r.provider: r for r in rows}
     db_map = {r.provider: r.enabled for r in rows}
 
     def _enabled(provider: str, env_key: str) -> bool:
@@ -280,11 +294,29 @@ def auth_providers_status(session: SessionDep) -> dict[str, bool]:
             return db_map[provider]
         return bool(env_key)
 
+    oidc_display_name = settings.OIDC_DISPLAY_NAME.strip() or "OIDC"
+    oidc_row = rows_by_provider.get("oidc")
+    if oidc_row is not None:
+        try:
+            oidc_cfg = json.loads(oidc_row.config_json or "{}")
+        except ValueError:
+            oidc_cfg = {}
+        if isinstance(oidc_cfg, dict):
+            saved_name = str(oidc_cfg.get("display_name") or "").strip()
+            if saved_name:
+                oidc_display_name = saved_name
+
     return {
         "google": _enabled("google", settings.GOOGLE_CLIENT_ID),
         "keycloak": _enabled("keycloak", settings.KEYCLOAK_CLIENT_ID),
         "ldap": _enabled("ldap", settings.LDAP_HOSTS),
         "microsoft": _enabled("microsoft", settings.MICROSOFT_CLIENT_ID),
+        "oidc": (
+            db_map["oidc"]
+            if "oidc" in db_map
+            else bool(settings.OIDC_CLIENT_ID and settings.OIDC_DISCOVERY_URL)
+        ),
+        "oidc_display_name": oidc_display_name,
         "passkey": db_map.get("passkey", True),
         # Local email + password sign-in; the login page hides that form when
         # off. Presentation only — /login/access-token enforces it.

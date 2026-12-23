@@ -8,7 +8,8 @@ import threading
 import time
 from dataclasses import dataclass
 from datetime import timedelta
-from urllib.parse import urlencode
+from typing import Any
+from urllib.parse import urlencode, urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -24,6 +25,7 @@ from app.crud.users import (
     get_or_create_google_user,
     get_or_create_keycloak_user,
     get_or_create_microsoft_user,
+    get_or_create_oidc_user,
     record_last_login,
 )
 from app.models import AuditLogCreate, User
@@ -217,11 +219,13 @@ def _microsoft_creds(session: Session) -> tuple[_Creds, str]:
     return creds, tenant
 
 
-def _id_token_claims(id_token: str) -> dict[str, object]:
+def _id_token_claims(
+    id_token: str, *, provider_name: str = "Microsoft"
+) -> dict[str, object]:
     """Decode the id_token payload without checking its signature.
 
-    Safe here because the token was received straight from Microsoft's token
-    endpoint over TLS in exchange for our client secret (OIDC Core 3.1.3.7).
+    Safe here because the token was received straight from the IdP's token
+    endpoint over TLS in exchange for our client credentials (OIDC Core 3.1.3.7).
     Never reuse this for a token that arrived any other way.
     """
     try:
@@ -230,11 +234,167 @@ def _id_token_claims(id_token: str) -> dict[str, object]:
         claims = json.loads(base64.urlsafe_b64decode(payload))
     except (IndexError, ValueError):
         raise HTTPException(
-            status_code=400, detail="Invalid Microsoft id_token"
+            status_code=400, detail=f"Invalid {provider_name} id_token"
         ) from None
     if not isinstance(claims, dict):
-        raise HTTPException(status_code=400, detail="Invalid Microsoft id_token")
+        raise HTTPException(status_code=400, detail=f"Invalid {provider_name} id_token")
     return claims
+
+
+# --- Generic OIDC (.well-known/openid-configuration) ------------------------
+
+_WELL_KNOWN_SUFFIX = "/.well-known/openid-configuration"
+_OIDC_DISCOVERY_TTL_SECONDS = 300
+_OIDC_HTTP_TIMEOUT_SECONDS = 10.0
+_oidc_discovery_cache: dict[str, tuple[float, dict[str, str]]] = {}
+_oidc_discovery_lock = threading.Lock()
+
+
+def clear_oidc_discovery_cache() -> None:
+    with _oidc_discovery_lock:
+        _oidc_discovery_cache.clear()
+
+
+def normalize_oidc_discovery_url(raw_url: str) -> str:
+    """Normalize an issuer URL or full discovery URL to its .well-known URL."""
+    cleaned = raw_url.strip()
+    if not cleaned:
+        raise ValueError("OIDC Issuer / Discovery URL is required")
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError(
+            "OIDC Issuer / Discovery URL must start with https:// or http://"
+        )
+    if parsed.query or parsed.fragment:
+        raise ValueError(
+            "OIDC Issuer / Discovery URL must not include query parameters or fragments"
+        )
+    trimmed = cleaned.rstrip("/")
+    if trimmed.endswith(_WELL_KNOWN_SUFFIX):
+        return trimmed
+    return f"{trimmed}{_WELL_KNOWN_SUFFIX}"
+
+
+def _validate_oidc_endpoint(url: object, field_name: str) -> str:
+    if not isinstance(url, str) or not url.strip():
+        raise HTTPException(
+            status_code=502,
+            detail=f"OIDC discovery document is missing {field_name}",
+        )
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"OIDC discovery document returned an invalid {field_name}",
+        )
+    return url.strip()
+
+
+def _fetch_oidc_discovery(discovery_url: str) -> dict[str, str]:
+    now = time.time()
+    with _oidc_discovery_lock:
+        cached = _oidc_discovery_cache.get(discovery_url)
+        if cached and cached[0] > now:
+            return cached[1]
+
+    try:
+        with httpx.Client(
+            timeout=_OIDC_HTTP_TIMEOUT_SECONDS, follow_redirects=True
+        ) as client:
+            resp = client.get(discovery_url)
+    except httpx.HTTPError as exc:
+        logger.warning("Failed to fetch OIDC discovery %s: %s", discovery_url, exc)
+        raise HTTPException(
+            status_code=502,
+            detail="Could not reach OIDC discovery endpoint",
+        ) from None
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=502,
+            detail=f"OIDC discovery endpoint returned HTTP {resp.status_code}",
+        )
+
+    try:
+        doc = resp.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=502,
+            detail="OIDC discovery endpoint did not return valid JSON",
+        ) from None
+
+    if not isinstance(doc, dict):
+        raise HTTPException(
+            status_code=502,
+            detail="OIDC discovery endpoint did not return a JSON object",
+        )
+
+    auth_endpoint = _validate_oidc_endpoint(
+        doc.get("authorization_endpoint"), "authorization_endpoint"
+    )
+    token_endpoint = _validate_oidc_endpoint(
+        doc.get("token_endpoint"), "token_endpoint"
+    )
+    raw_userinfo = doc.get("userinfo_endpoint")
+    userinfo_endpoint = (
+        _validate_oidc_endpoint(raw_userinfo, "userinfo_endpoint")
+        if raw_userinfo
+        else ""
+    )
+
+    endpoints = {
+        "authorization_endpoint": auth_endpoint,
+        "token_endpoint": token_endpoint,
+        "userinfo_endpoint": userinfo_endpoint,
+    }
+    with _oidc_discovery_lock:
+        _oidc_discovery_cache[discovery_url] = (
+            now + _OIDC_DISCOVERY_TTL_SECONDS,
+            endpoints,
+        )
+    return endpoints
+
+
+def _oidc_creds(session: Session) -> tuple[_Creds, str, str]:
+    """Return (_Creds, scopes, display_name) for the generic OIDC provider."""
+    config, secret = _stored(session, "oidc")
+    client_id = (config.get("client_id") or settings.OIDC_CLIENT_ID).strip()
+    raw_discovery = (config.get("discovery_url") or settings.OIDC_DISCOVERY_URL).strip()
+    if not client_id or not raw_discovery:
+        raise HTTPException(status_code=503, detail="OIDC is not configured")
+
+    try:
+        discovery_url = normalize_oidc_discovery_url(raw_discovery)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
+    endpoints = _fetch_oidc_discovery(discovery_url)
+
+    raw_scopes = (
+        config.get("scopes") or settings.OIDC_SCOPES or "openid email profile"
+    ).strip()
+    scope_parts = raw_scopes.split()
+    if "openid" not in scope_parts:
+        scope_parts.insert(0, "openid")
+    scopes = " ".join(scope_parts)
+
+    display_name = (
+        config.get("display_name") or settings.OIDC_DISPLAY_NAME or "OIDC"
+    ).strip() or "OIDC"
+
+    creds = _Creds(
+        client_id=client_id,
+        client_secret=(secret if secret is not None else settings.OIDC_CLIENT_SECRET),
+        redirect_uri=(
+            (config.get("redirect_uri") or settings.OIDC_REDIRECT_URI).strip()
+            or _default_redirect_uri("oidc")
+        ),
+        auth_url=endpoints["authorization_endpoint"],
+        token_url=endpoints["token_endpoint"],
+        userinfo_url=endpoints["userinfo_endpoint"],
+        require_approval=auth_providers_crud.provider_requires_approval(config),
+    )
+    return creds, scopes, display_name
 
 
 OAUTH_STATE_COOKIE = "oauth_state"
@@ -681,6 +841,201 @@ def microsoft_callback(
             entity_type="User",
             entity_id=str(user.id),
             description="Microsoft Entra ID login",
+            user_agent=request.headers.get("user-agent"),
+        ),
+        user_id=user.id,
+        user_email=user.email,
+        ip_address=get_client_ip(request),
+    )
+    record_last_login(session=session, user_id=user.id)
+    jwt = create_access_token(
+        subject=str(user.id),
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    redirect_url = f"{settings.FRONTEND_HOST}/oauth-callback?token={jwt}"
+    resp = RedirectResponse(url=redirect_url)
+    _clear_state_cookie(resp, request)
+    return resp
+
+
+@router.get("/oidc/authorize")
+def oidc_authorize(
+    request: Request, response: Response, session: SessionDep
+) -> dict[str, str]:
+    creds, scopes, _ = _oidc_creds(session)
+    state = _make_state("oidc")
+    _set_state_cookie(response, request, state)
+
+    params = {
+        "client_id": creds.client_id,
+        "redirect_uri": creds.redirect_uri,
+        "response_type": "code",
+        "scope": scopes,
+        "state": state,
+    }
+    return {"url": creds.auth_url + "?" + urlencode(params)}
+
+
+@router.get("/oidc/callback")
+def oidc_callback(
+    request: Request,
+    session: SessionDep,
+    state: str,
+    code: str | None = None,
+    error: str | None = None,
+    error_description: str | None = None,
+) -> RedirectResponse:
+    if not _verify_state(
+        state,
+        expected_provider="oidc",
+        cookie_state=request.cookies.get(OAUTH_STATE_COOKIE),
+    ):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state")
+    if error or not code:
+        raise HTTPException(
+            status_code=400,
+            detail=f"OIDC sign-in failed: {error_description or error}",
+        )
+
+    creds, _scopes, display_name = _oidc_creds(session)
+
+    token_form: dict[str, str] = {
+        "code": code,
+        "client_id": creds.client_id,
+        "redirect_uri": creds.redirect_uri,
+        "grant_type": "authorization_code",
+    }
+    if creds.client_secret:
+        token_form["client_secret"] = creds.client_secret
+
+    try:
+        with httpx.Client(timeout=_OIDC_HTTP_TIMEOUT_SECONDS) as client:
+            token_resp = client.post(creds.token_url, data=token_form)
+    except httpx.HTTPError:
+        raise HTTPException(
+            status_code=502, detail="Could not reach OIDC token endpoint"
+        ) from None
+
+    if token_resp.status_code != 200:
+        raise HTTPException(
+            status_code=400, detail="Failed to exchange code with OIDC provider"
+        )
+
+    try:
+        token_payload = token_resp.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=400, detail="OIDC token endpoint returned invalid JSON"
+        ) from None
+
+    id_claims: dict[str, object] = {}
+    id_token = token_payload.get("id_token")
+    if isinstance(id_token, str) and id_token:
+        id_claims = _id_token_claims(id_token, provider_name="OIDC")
+        aud = id_claims.get("aud")
+        if isinstance(aud, str) and aud != creds.client_id:
+            raise HTTPException(status_code=400, detail="Invalid OIDC id_token")
+        if isinstance(aud, list) and creds.client_id not in aud:
+            raise HTTPException(status_code=400, detail="Invalid OIDC id_token")
+
+    userinfo_claims: dict[str, Any] = {}
+    access_token = token_payload.get("access_token")
+    if creds.userinfo_url and isinstance(access_token, str) and access_token:
+        try:
+            with httpx.Client(timeout=_OIDC_HTTP_TIMEOUT_SECONDS) as client:
+                userinfo_resp = client.get(
+                    creds.userinfo_url,
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+        except httpx.HTTPError:
+            if not id_claims:
+                raise HTTPException(
+                    status_code=502,
+                    detail="Could not reach OIDC userinfo endpoint",
+                ) from None
+            userinfo_resp = None
+
+        if userinfo_resp is not None and userinfo_resp.status_code == 200:
+            try:
+                parsed_userinfo = userinfo_resp.json()
+            except ValueError:
+                parsed_userinfo = None
+            if isinstance(parsed_userinfo, dict):
+                userinfo_claims = parsed_userinfo
+        elif not id_claims:
+            raise HTTPException(
+                status_code=400, detail="Failed to fetch OIDC user info"
+            )
+
+    if not userinfo_claims and not id_claims:
+        raise HTTPException(
+            status_code=400, detail="OIDC provider returned no user claims"
+        )
+
+    # OIDC Core 5.3.2: userinfo sub must match id_token sub when both are present.
+    if (
+        id_claims.get("sub")
+        and userinfo_claims.get("sub")
+        and id_claims.get("sub") != userinfo_claims.get("sub")
+    ):
+        raise HTTPException(status_code=400, detail="OIDC userinfo subject mismatch")
+
+    claims: dict[str, object] = {**id_claims, **userinfo_claims}
+
+    oidc_id = claims.get("sub")
+    if not isinstance(oidc_id, str) or not oidc_id.strip():
+        raise HTTPException(
+            status_code=400, detail="OIDC account is missing subject identifier"
+        )
+
+    email = claims.get("email")
+    if not isinstance(email, str) or "@" not in email:
+        pref = claims.get("preferred_username")
+        email = pref if isinstance(pref, str) and "@" in pref else None
+    if not isinstance(email, str) or "@" not in email:
+        raise HTTPException(
+            status_code=400, detail="OIDC account has no usable email address"
+        )
+
+    raw_name = claims.get("name")
+    if isinstance(raw_name, str) and raw_name.strip():
+        full_name: str | None = raw_name.strip()
+    else:
+        parts = [
+            p.strip()
+            for p in (claims.get("given_name"), claims.get("family_name"))
+            if isinstance(p, str) and p.strip()
+        ]
+        full_name = " ".join(parts) if parts else None
+
+    user = get_or_create_oidc_user(
+        session=session,
+        email=email.strip().lower(),
+        full_name=full_name,
+        oidc_id=oidc_id,
+        require_approval=creds.require_approval,
+    )
+
+    _refuse_ldap_account(user)
+    provider_label = (
+        "OIDC" if display_name.upper() == "OIDC" else f"{display_name} OIDC"
+    )
+    if not user.is_active:
+        return _handle_inactive_oauth_user(
+            request=request,
+            session=session,
+            user=user,
+            provider_label=provider_label,
+            require_approval=creds.require_approval,
+        )
+
+    audit_logs_crud.create_audit_log(
+        session=session,
+        audit_log_in=AuditLogCreate(
+            action="LOGIN_SUCCESS",
+            entity_type="User",
+            entity_id=str(user.id),
+            description=f"{provider_label} login",
             user_agent=request.headers.get("user-agent"),
         ),
         user_id=user.id,

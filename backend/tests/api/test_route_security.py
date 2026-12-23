@@ -26,6 +26,8 @@ PUBLIC_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/oauth/keycloak/callback"),
         ("GET", "/api/v1/oauth/microsoft/authorize"),
         ("GET", "/api/v1/oauth/microsoft/callback"),
+        ("GET", "/api/v1/oauth/oidc/authorize"),
+        ("GET", "/api/v1/oauth/oidc/callback"),
         # Passkey authentication
         ("POST", "/api/v1/passkeys/authenticate/begin"),
         ("POST", "/api/v1/passkeys/authenticate/complete"),
