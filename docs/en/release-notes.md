@@ -12,6 +12,28 @@ of cutting a release; do not delete the heading itself. -->
 
 ## Unreleased
 
+## v0.7.4
+
+This release adds generic OpenID Connect (OIDC) authentication support with `.well-known/openid-configuration` discovery, allowing sign-in with any standards-compliant OIDC identity provider (Authentik, Authelia, Okta, Auth0, Pocket ID, Zitadel, Dex, Keycloak, etc.). It includes one database migration; rebuild the images. See **Upgrading from 0.7.3**.
+
+### Features
+
+* ✨ **Generic OIDC authentication.** Added an `oidc` authentication provider with automatic `.well-known/openid-configuration` discovery and thread-safe 5-minute endpoint caching (while keeping the existing `keycloak` provider intact for backwards compatibility). Supports `userinfo_endpoint` with `id_token` claims fallback, configurable display name (`OIDC_DISPLAY_NAME`), `require_approval`, and a new configuration card in Admin → Authentication Providers plus a dynamic login button. PR [#483](https://github.com/thangphan205/tacacs-ng-ui/pull/483) closes [#482](https://github.com/thangphan205/tacacs-ng-ui/issues/482).
+
+### Security
+
+* 🔒 **OIDC token validation and auth hardening.** Enforces a valid `aud` claim on `id_token` per OIDC Core 2.0, honors `token_endpoint_auth_methods_supported` with HTTP Basic Auth (`client_secret_basic`) fallback when `client_secret_post` is not advertised, refuses linking to LDAP directory accounts, and uses case-insensitive email matching during OAuth/OIDC account linking.
+
+### Upgrading from 0.7.3
+
+* **Rebuild the images.** The backend runs Alembic migration `d4f1a8c29e53` on start to add the nullable `oidc_id` column and unique index (`ix_user_oidc_id`) on the `user` table.
+* **Configuring Generic OIDC (optional).** Configure `OIDC_*` environment variables (or configure the provider in Admin → Authentication Providers) and register `https://<your app host>/api/v1/oauth/oidc/callback` as the redirect URI at your identity provider.
+
+### Internal
+
+* ⬆ Bump `es-toolkit` from 1.42.0 to 1.54.0 in `/frontend`. PR [#481](https://github.com/thangphan205/tacacs-ng-ui/pull/481).
+* 🔖 Release 0.7.4.
+
 ## v0.7.3
 
 This is a maintenance release: tac_plus-ng now writes its logs where the app reads them, and the backend starts with sentry-sdk 3.x. No database migration; rebuild the images. See **Upgrading from 0.7.2**.
