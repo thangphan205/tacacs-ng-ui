@@ -47,6 +47,7 @@ Login options:
 - **Sign in with Google** — requires Google OAuth configured in `.env`
 - **Sign in with Keycloak** — requires Keycloak OIDC configured
 - **Sign in with Microsoft** — personal Microsoft accounts and Entra ID; requires the Microsoft provider configured
+- **Sign in with OIDC** (or custom provider label, e.g. **Authentik**) — any OIDC provider advertising `.well-known/openid-configuration`
 - **Passkeys** — passwordless login via WebAuthn (biometrics/hardware key)
 
 Default admin credentials are set via `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` in your `.env` file.
@@ -949,10 +950,11 @@ Configure which authentication methods are enabled for the dashboard:
 | `google` | Requires client ID and client secret (UI or `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env`). The redirect URI is prefilled from the site URL |
 | `keycloak` | Requires Keycloak server URL, client ID, and client secret |
 | `microsoft` | Requires tenant, application (client) ID, and client secret. See [Microsoft Entra ID setup](#microsoft-entra-id-setup) |
+| `oidc` | Any OpenID Connect provider via `.well-known/openid-configuration` (Authentik, Authelia, Okta, Auth0, Zitadel, Pocket ID, Dex). See [Generic OIDC setup](#generic-oidc-setup) |
 | `ldap` | LDAP / LDAPS against FreeIPA, Active Directory or OpenLDAP. See [LDAP / Active Directory setup](#ldap--active-directory-setup) |
 | `passkeys` | WebAuthn — no extra config required; users register passkeys from their profile settings |
 
-**Require admin approval for new users.** Google, Keycloak, Microsoft and LDAP each have this switch (off by default). When it is on, an account created by a first sign-in through that provider starts **Inactive**: the person sees *Pending Administrator Approval* on the login page and cannot sign in until a superuser turns on `is_active` in **Users Management**. Accounts that already exist, including ones linked by email, are not affected. While the switch is on, any inactive account signing in through that provider gets the same message, including one an administrator deactivated.
+**Require admin approval for new users.** Google, Keycloak, Microsoft, Generic OIDC and LDAP each have this switch (off by default). When it is on, an account created by a first sign-in through that provider starts **Inactive**: the person sees *Pending Administrator Approval* on the login page and cannot sign in until a superuser turns on `is_active` in **Users Management**. Accounts that already exist, including ones linked by email, are not affected. While the switch is on, any inactive account signing in through that provider gets the same message, including one an administrator deactivated.
 
 #### Microsoft Entra ID setup
 
@@ -972,6 +974,19 @@ One provider covers personal Microsoft accounts and Entra ID (work/school) accou
 > **Existing accounts.** A person whose email already has a local account is linked to it on first Microsoft sign-in **only** with a single-tenant setup or a personal account. With `common` or `organizations` the sign-in is refused (HTTP 403) instead, because Entra's email claim is not verified and linking on it would let another tenant take over the account. New users are still created normally. To let existing users sign in with Microsoft, restrict the tenant to your own organization.
 
 New users are created without admin rights.
+
+#### Generic OIDC setup
+
+Connect any OpenID Connect identity provider that publishes a standard `.well-known/openid-configuration` document (such as **Authentik**, **Authelia**, **Okta**, **Auth0**, **Zitadel**, **Pocket ID**, or **Dex**).
+
+1. Create an OAuth2 / OpenID Connect application in your identity provider using the **Authorization Code** flow (confidential client).
+2. Add the exact callback URL prefilled in the form to your provider's allowed redirect URIs: `https://<your-domain>/api/v1/oauth/oidc/callback`.
+3. In **Admin → Auth Providers → Generic OIDC**, configure:
+   - **Provider Display Name** — label shown on the login button (e.g., `Authentik` renders *Sign in with Authentik*).
+   - **Issuer / Discovery URL** — either the provider's base Issuer URL (e.g., `https://auth.example.com/application/o/tacacs-ng-ui/` in Authentik) or the full `/.well-known/openid-configuration` URL.
+   - **Client ID** and **Client Secret** from your provider.
+   - **Scopes** — defaults to `openid email profile` (`openid` is always requested).
+4. Click **Save Changes** and toggle the provider on.
 
 #### LDAP / Active Directory setup
 

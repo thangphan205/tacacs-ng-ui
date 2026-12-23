@@ -148,7 +148,7 @@ def get_or_create_google_user(
 
     # 2. Existing account with same email — link it, unless it belongs to
     # the directory (the route refuses LDAP accounts)
-    user = get_user_by_email(session=session, email=email)
+    user = get_user_by_email_ci(session=session, email=email)
     if user and user.ldap_id:
         return user
     if user:
@@ -192,7 +192,7 @@ def get_or_create_keycloak_user(
 
     # 2. Existing account with same email — link it, unless it belongs to
     # the directory (the route refuses LDAP accounts)
-    user = get_user_by_email(session=session, email=email)
+    user = get_user_by_email_ci(session=session, email=email)
     if user and user.ldap_id:
         return user
     if user:
@@ -210,6 +210,50 @@ def get_or_create_keycloak_user(
         is_superuser=False,
         hashed_password=get_password_hash(secrets.token_hex(32)),
         keycloak_id=keycloak_id,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+def get_user_by_oidc_id(*, session: Session, oidc_id: str) -> User | None:
+    return session.exec(select(User).where(User.oidc_id == oidc_id)).first()
+
+
+def get_or_create_oidc_user(
+    *,
+    session: Session,
+    email: str,
+    full_name: str | None,
+    oidc_id: str,
+    require_approval: bool = False,
+) -> User:
+    # 1. Already linked via oidc_id
+    user = get_user_by_oidc_id(session=session, oidc_id=oidc_id)
+    if user:
+        return user
+
+    # 2. Existing account with same email — link it, unless it belongs to
+    # the directory (the route refuses LDAP accounts)
+    user = get_user_by_email_ci(session=session, email=email)
+    if user and user.ldap_id:
+        return user
+    if user:
+        user.oidc_id = oidc_id
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        return user
+
+    # 3. New user — create with random unguessable password
+    user = User(
+        email=email,
+        full_name=full_name,
+        is_active=not require_approval,
+        is_superuser=False,
+        hashed_password=get_password_hash(secrets.token_hex(32)),
+        oidc_id=oidc_id,
     )
     session.add(user)
     session.commit()

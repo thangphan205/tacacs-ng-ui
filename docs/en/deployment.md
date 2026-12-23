@@ -505,6 +505,12 @@ All variables with their defaults (from `.env.example`):
 | `MICROSOFT_CLIENT_SECRET` | *(optional)* | Entra client secret value |
 | `MICROSOFT_TENANT` | `common` | `common`, `organizations`, `consumers`, or a tenant ID. Existing local accounts auto-link by email only for a single tenant or personal accounts |
 | `MICROSOFT_REDIRECT_URI` | *(derived)* | Optional; defaults to `<FRONTEND_HOST>/api/v1/oauth/microsoft/callback` |
+| `OIDC_DISCOVERY_URL` | *(optional)* | Generic OIDC Issuer URL or full `/.well-known/openid-configuration` URL (Authentik, Authelia, Okta, Auth0, Zitadel, Pocket ID, Dex) |
+| `OIDC_CLIENT_ID` | *(optional)* | Generic OIDC client ID |
+| `OIDC_CLIENT_SECRET` | *(optional)* | Generic OIDC client secret |
+| `OIDC_REDIRECT_URI` | *(derived)* | Optional; defaults to `<FRONTEND_HOST>/api/v1/oauth/oidc/callback` |
+| `OIDC_SCOPES` | `openid email profile` | Space-separated OIDC scopes (`openid` is always included) |
+| `OIDC_DISPLAY_NAME` | `OIDC` | Button label shown on the login page (`Sign in with <OIDC_DISPLAY_NAME>`) |
 | `LDAP_HOSTS` | *(optional)* | Web UI LDAP servers, priority order, comma-separated (`ldaps://ipa01:636, ldaps://ipa02:636`). Used only while **Admin → Auth Providers → LDAP / AD** has never been saved |
 | `LDAP_PROVIDER_TYPE` | `freeipa` | `freeipa`, `active_directory`, `openldap` or `generic` — picks default attributes and filters |
 | `LDAP_BASE_DN` | *(optional)* | Search base for users and groups |
