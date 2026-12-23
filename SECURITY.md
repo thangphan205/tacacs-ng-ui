@@ -12,7 +12,7 @@ You are encouraged to write tests for your application and update your versions 
 
 ## Reporting a Vulnerability
 
-If you think you found a vulnerability, and even if you are not sure about it, please report it right away by contacting Thang Phan via Telegram: [@thangpa](https://t.me/thangpa). Please try to be as explicit as possible, describing all the steps and example code to reproduce the security issue.
+If you think you found a vulnerability, and even if you are not sure about it, please report it right away by contacting Thang Phan via email at [thang@9ping.cloud](mailto:thang@9ping.cloud) or via Telegram: [@thangpa](https://t.me/thangpa). Please try to be as explicit as possible, describing all the steps and example code to reproduce the security issue.
 
 I (the author, [@thangpa](https://github.com/thangphan205)) will review it thoroughly and get back to you.
 
