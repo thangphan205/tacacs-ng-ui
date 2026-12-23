@@ -148,7 +148,7 @@ def get_or_create_google_user(
 
     # 2. Existing account with same email — link it, unless it belongs to
     # the directory (the route refuses LDAP accounts)
-    user = get_user_by_email(session=session, email=email)
+    user = get_user_by_email_ci(session=session, email=email)
     if user and user.ldap_id:
         return user
     if user:
@@ -192,7 +192,7 @@ def get_or_create_keycloak_user(
 
     # 2. Existing account with same email — link it, unless it belongs to
     # the directory (the route refuses LDAP accounts)
-    user = get_user_by_email(session=session, email=email)
+    user = get_user_by_email_ci(session=session, email=email)
     if user and user.ldap_id:
         return user
     if user:
@@ -236,7 +236,7 @@ def get_or_create_oidc_user(
 
     # 2. Existing account with same email — link it, unless it belongs to
     # the directory (the route refuses LDAP accounts)
-    user = get_user_by_email(session=session, email=email)
+    user = get_user_by_email_ci(session=session, email=email)
     if user and user.ldap_id:
         return user
     if user:

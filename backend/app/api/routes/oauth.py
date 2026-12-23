@@ -342,10 +342,20 @@ def _fetch_oidc_discovery(discovery_url: str) -> dict[str, str]:
         else ""
     )
 
+    raw_auth_methods = doc.get("token_endpoint_auth_methods_supported")
+    use_basic_auth = (
+        isinstance(raw_auth_methods, list)
+        and "client_secret_basic" in raw_auth_methods
+        and "client_secret_post" not in raw_auth_methods
+    )
+
     endpoints = {
         "authorization_endpoint": auth_endpoint,
         "token_endpoint": token_endpoint,
         "userinfo_endpoint": userinfo_endpoint,
+        "token_auth_method": (
+            "client_secret_basic" if use_basic_auth else "client_secret_post"
+        ),
     }
     with _oidc_discovery_lock:
         _oidc_discovery_cache[discovery_url] = (
@@ -355,8 +365,8 @@ def _fetch_oidc_discovery(discovery_url: str) -> dict[str, str]:
     return endpoints
 
 
-def _oidc_creds(session: Session) -> tuple[_Creds, str, str]:
-    """Return (_Creds, scopes, display_name) for the generic OIDC provider."""
+def _oidc_creds(session: Session) -> tuple[_Creds, str, str, str]:
+    """Return (_Creds, scopes, display_name, token_auth_method) for OIDC."""
     config, secret = _stored(session, "oidc")
     client_id = (config.get("client_id") or settings.OIDC_CLIENT_ID).strip()
     raw_discovery = (config.get("discovery_url") or settings.OIDC_DISCOVERY_URL).strip()
@@ -394,7 +404,7 @@ def _oidc_creds(session: Session) -> tuple[_Creds, str, str]:
         userinfo_url=endpoints["userinfo_endpoint"],
         require_approval=auth_providers_crud.provider_requires_approval(config),
     )
-    return creds, scopes, display_name
+    return creds, scopes, display_name, endpoints["token_auth_method"]
 
 
 OAUTH_STATE_COOKIE = "oauth_state"
@@ -862,7 +872,7 @@ def microsoft_callback(
 def oidc_authorize(
     request: Request, response: Response, session: SessionDep
 ) -> dict[str, str]:
-    creds, scopes, _ = _oidc_creds(session)
+    creds, scopes, _, _ = _oidc_creds(session)
     state = _make_state("oidc")
     _set_state_cookie(response, request, state)
 
@@ -897,7 +907,7 @@ def oidc_callback(
             detail=f"OIDC sign-in failed: {error_description or error}",
         )
 
-    creds, _scopes, display_name = _oidc_creds(session)
+    creds, _scopes, display_name, token_auth_method = _oidc_creds(session)
 
     token_form: dict[str, str] = {
         "code": code,
@@ -905,12 +915,21 @@ def oidc_callback(
         "redirect_uri": creds.redirect_uri,
         "grant_type": "authorization_code",
     }
+    token_auth: tuple[str, str] | None = None
     if creds.client_secret:
-        token_form["client_secret"] = creds.client_secret
+        if token_auth_method == "client_secret_basic":
+            token_auth = (creds.client_id, creds.client_secret)
+        else:
+            token_form["client_secret"] = creds.client_secret
 
     try:
         with httpx.Client(timeout=_OIDC_HTTP_TIMEOUT_SECONDS) as client:
-            token_resp = client.post(creds.token_url, data=token_form)
+            if token_auth is not None:
+                token_resp = client.post(
+                    creds.token_url, data=token_form, auth=token_auth
+                )
+            else:
+                token_resp = client.post(creds.token_url, data=token_form)
     except httpx.HTTPError:
         raise HTTPException(
             status_code=502, detail="Could not reach OIDC token endpoint"
@@ -933,9 +952,10 @@ def oidc_callback(
     if isinstance(id_token, str) and id_token:
         id_claims = _id_token_claims(id_token, provider_name="OIDC")
         aud = id_claims.get("aud")
-        if isinstance(aud, str) and aud != creds.client_id:
-            raise HTTPException(status_code=400, detail="Invalid OIDC id_token")
-        if isinstance(aud, list) and creds.client_id not in aud:
+        valid_aud = (isinstance(aud, str) and aud == creds.client_id) or (
+            isinstance(aud, list) and creds.client_id in aud
+        )
+        if not valid_aud:
             raise HTTPException(status_code=400, detail="Invalid OIDC id_token")
 
     userinfo_claims: dict[str, Any] = {}

@@ -767,6 +767,7 @@ def test_oidc_callback_falls_back_to_id_token_without_userinfo_endpoint(
     discovery_no_userinfo = {
         "authorization_endpoint": "https://idp.example.com/authorize",
         "token_endpoint": "https://idp.example.com/token",
+        "token_endpoint_auth_methods_supported": ["client_secret_basic"],
     }
 
     def fake_get(_self: httpx.Client, url: str, **_kwargs: Any) -> httpx.Response:
@@ -774,7 +775,9 @@ def test_oidc_callback_falls_back_to_id_token_without_userinfo_endpoint(
             200, json=discovery_no_userinfo, request=httpx.Request("GET", url)
         )
 
-    def fake_post(_self: httpx.Client, url: str, **_kwargs: Any) -> httpx.Response:
+    def fake_post(_self: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
+        assert kwargs.get("auth") == ("oidc-client", "oidc-secret")
+        assert "client_secret" not in kwargs.get("data", {})
         return httpx.Response(
             200,
             json={
@@ -858,6 +861,29 @@ def test_oidc_callback_rejects_wrong_audience_and_sub_mismatch(
     assert r1.status_code == 400
     assert r1.json()["detail"] == "Invalid OIDC id_token"
 
+    # 1b. Missing audience in id_token (OIDC Core requires aud)
+    monkeypatch.setattr(
+        httpx.Client,
+        "post",
+        lambda _self, url, **_kw: httpx.Response(
+            200,
+            json={
+                "access_token": "tok",
+                "id_token": _fake_id_token({"sub": "s1"}),
+            },
+            request=httpx.Request("POST", url),
+        ),
+    )
+    state1b = oauth._make_state("oidc")
+    r1b = client.get(
+        f"{settings.API_V1_STR}/oauth/oidc/callback",
+        params={"code": "abc", "state": state1b},
+        cookies={oauth.OAUTH_STATE_COOKIE: state1b},
+        follow_redirects=False,
+    )
+    assert r1b.status_code == 400
+    assert r1b.json()["detail"] == "Invalid OIDC id_token"
+
     # 2. Sub mismatch between id_token and userinfo (OIDC Core 5.3.2)
     monkeypatch.setattr(
         httpx.Client,
@@ -909,8 +935,8 @@ def test_oidc_callback_handles_idp_error_and_ldap_refusal_and_approval(
     assert r_err.status_code == 400
     assert "User cancelled" in r_err.json()["detail"]
 
-    # 2. LDAP account refusal
-    ldap_email = "oidc-ldap@example.com"
+    # 2. LDAP account refusal (including mixed-case stored email)
+    ldap_email = "Oidc-Ldap@Example.com"
     pending_email = "oidc-pending@example.com"
     db.add(
         User(
@@ -923,7 +949,7 @@ def test_oidc_callback_handles_idp_error_and_ldap_refusal_and_approval(
 
     current_user_claims: dict[str, str] = {
         "sub": "sub-ldap-oidc",
-        "email": ldap_email,
+        "email": "oidc-ldap@example.com",
     }
 
     def fake_get(_self: httpx.Client, url: str, **_kwargs: Any) -> httpx.Response:
