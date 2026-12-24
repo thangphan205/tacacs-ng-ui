@@ -142,7 +142,7 @@ Bạn có thể dùng TACACS+ server này để test với lab mô phỏng. Bả
 
 ### Bước 1: Mở dashboard (tài khoản web UI)
 
-Truy cập <https://tacacs.9ping.cloud> và **đăng nhập bằng Google hoặc Microsoft**, hoặc đăng ký bằng email của bạn.
+Truy cập <https://tacacs.9ping.cloud> và **đăng nhập bằng Google hoặc Microsoft**.
 
 > [!IMPORTANT]
 > `user_admin` và `user_read_only` **không** dùng được ở trang này, kể cả tab LDAP lẫn tab Local Account. Đó là user TACACS+ dành cho thiết bị mạng: xem bước 2.

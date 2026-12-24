@@ -181,7 +181,7 @@ You can use this TACACS+ server to test with your simulator lab. The demo has **
 
 ### Step 1: Open the dashboard (web UI account)
 
-Go to <https://tacacs.9ping.cloud> and **sign in with Google or Microsoft**, or sign up with your email.
+Go to <https://tacacs.9ping.cloud> and **sign in with Google or Microsoft**.
 
 > [!IMPORTANT]
 > `user_admin` and `user_read_only` do **not** work on this page, on either the LDAP or the Local Account tab. They are TACACS+ users for network devices: see step 2.
