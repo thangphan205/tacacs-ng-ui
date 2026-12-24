@@ -52,6 +52,18 @@ Login options:
 
 Default admin credentials are set via `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` in your `.env` file.
 
+#### Two kinds of accounts
+
+Web UI accounts and TACACS+ users are separate. One does not work in place of the other.
+
+| | Web UI account | TACACS+ user |
+|---|---|---|
+| Signs in to | This dashboard | Network devices (router, switch, firewall) |
+| Signs in with | Email and password, Google, Microsoft, Keycloak, OIDC, LDAP or a passkey | A username and password at the device's SSH or console login, e.g. `user_admin` |
+| Managed in | **Admin → Users Management** ([guide](#application-user-management)) | **AAA Config → Users** ([guide](#managing-tacacs-users--groups)) |
+
+The same LDAP directory can serve both, but each side is set up on its own: [Auth Providers](#auth-providers) for the dashboard, [MAVIS](#advanced-mavis-backends) for network devices.
+
 After login you land on the main dashboard:
 
 ![Dashboard](../../img/dashboard.png)
@@ -87,6 +99,8 @@ The seed runs **once**, against an empty database. Restarts and upgrades never r
 |----------|----------|-------|---------|
 | `user_admin` | `change_this` | `tacacs_super_user` | Admin — full access on all devices |
 | `user_read_only` | `change_this` | `tacacs_read_only` | Read-only on all devices |
+
+These users log in to network devices. They cannot sign in to the dashboard: see [Two kinds of accounts](#two-kinds-of-accounts).
 
 > **Action required:** Change these passwords — and the `DEMO_HOSTS` key — via **TACACS Users → Edit** and **Hosts → Edit**, or delete the entries, then Generate + Activate. Until you do, the TACACS Users, Hosts and TACACS Configs pages show a red **Default demo credentials in use** warning naming every user or host still on `change_this`.
 
@@ -1146,6 +1160,7 @@ activate it — that stays a human step. See [MCP Server](mcp-server.md).
 | Authentication succeeds but no exec shell | Ensure profile returns `service=exec` and `priv-lvl` attribute |
 | User not in group policy | Confirm user's `member` field matches exact group name |
 | No logs appearing | Check `TACACS_LOG_DIRECTORY`, that the log volume is mounted there, and directory permissions |
+| `user_admin` or another TACACS+ user cannot sign in to the dashboard | Expected: TACACS+ users log in to network devices only. Use a web UI account — see [Two kinds of accounts](#two-kinds-of-accounts) |
 | 401/403 on dashboard | Token expired — log out and back in |
 | Config syntax error | Check TACACS Logs for `tac_plus-ng` error output |
 

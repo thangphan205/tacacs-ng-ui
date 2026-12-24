@@ -82,6 +82,18 @@ test("Only the active tab's form is in the page", async ({ page }) => {
   )
 })
 
+test("Both tabs say the page is for web UI accounts", async ({ page }) => {
+  await mockStatus(page, {})
+  await page.goto("/login")
+
+  const hint = page.getByText("This page is for web UI accounts.")
+  await expect(page.getByPlaceholder("Username")).toBeVisible()
+  await expect(hint).toBeVisible()
+  await localTab(page).click()
+  await expect(page.getByPlaceholder("Email")).toBeVisible()
+  await expect(hint).toBeVisible()
+})
+
 test("The last tab used is remembered", async ({ page }) => {
   await mockStatus(page, {})
   await page.goto("/login")

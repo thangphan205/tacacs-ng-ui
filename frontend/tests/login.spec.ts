@@ -65,6 +65,25 @@ test("Log in with invalid email", async ({ page }) => {
   await expect(page.getByText("Invalid email address")).toBeVisible()
 })
 
+test("A TACACS+ username is pointed to the web UI account", async ({
+  page,
+}) => {
+  await page.goto("/login")
+
+  await expect(
+    page.getByText("This page is for web UI accounts."),
+  ).toBeVisible()
+
+  await fillForm(page, "user_admin", "change_this")
+  await page.getByRole("button", { name: "Log In" }).click()
+
+  await expect(
+    page.getByText("Use your web UI account, not a TACACS+ user."),
+  ).toBeVisible()
+  // Native validation would cover that message with its own bubble.
+  await expect(page.locator("form")).toHaveAttribute("novalidate")
+})
+
 test("Log in with invalid password", async ({ page }) => {
   const password = randomPassword()
 
