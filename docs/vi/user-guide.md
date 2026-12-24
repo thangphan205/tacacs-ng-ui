@@ -49,6 +49,18 @@ Các phương thức đăng nhập:
 
 Thông tin đăng nhập admin mặc định được cấu hình qua `FIRST_SUPERUSER` và `FIRST_SUPERUSER_PASSWORD` trong file `.env`.
 
+#### Hai loại tài khoản
+
+Tài khoản web UI và user TACACS+ là hai loại riêng biệt, không dùng thay cho nhau được.
+
+| | Tài khoản web UI | User TACACS+ |
+|---|---|---|
+| Đăng nhập vào | Dashboard này | Thiết bị mạng (router, switch, firewall) |
+| Đăng nhập bằng | Email và mật khẩu, Google, Microsoft, Keycloak, OIDC, LDAP hoặc passkey | Username và mật khẩu tại màn hình đăng nhập SSH hoặc console của thiết bị, ví dụ `user_admin` |
+| Quản lý tại | **Admin → Users Management** ([hướng dẫn](#quản-lý-người-dùng-ứng-dụng)) | **AAA Config → Users** ([hướng dẫn](#quản-lý-người-dùng--nhóm-tacacs)) |
+
+Cùng một thư mục LDAP có thể phục vụ cả hai, nhưng mỗi bên được cấu hình riêng: [Auth Providers](#auth-providers) cho dashboard, [MAVIS](#nâng-cao-mavis-backend) cho thiết bị mạng.
+
 ---
 
 ## Khái Niệm Cơ Bản
@@ -787,6 +799,7 @@ Chèn các khối cấu hình `tac_plus-ng` thô không được UI hỗ trợ.
 | Xác thực thành công nhưng không vào được shell | Đảm bảo profile trả về `service=exec` và thuộc tính `priv-lvl` |
 | Người dùng không áp dụng được chính sách nhóm | Kiểm tra trường `member` của người dùng khớp chính xác tên nhóm |
 | Không có log | Kiểm tra `TACACS_LOG_DIRECTORY`, volume log có được mount tại đó không, và quyền thư mục |
+| `user_admin` hoặc user TACACS+ khác không đăng nhập được dashboard | Đúng thiết kế: user TACACS+ chỉ đăng nhập vào thiết bị mạng. Hãy dùng tài khoản web UI — xem [Hai loại tài khoản](#hai-loại-tài-khoản) |
 | Lỗi 401/403 trên dashboard | Token hết hạn — đăng xuất và đăng nhập lại |
 | Lỗi cú pháp config | Xem TACACS Logs để biết thông báo lỗi từ `tac_plus-ng` |
 

@@ -177,25 +177,33 @@ Telegram Group: <https://t.me/+v1eAXg-BhotlODY1>
 
 Reddit Community: <https://www.reddit.com/r/tacacs_ng_ui/>
 
-You can sign up and use this tacacs server to test with your simulator lab.
+You can use this TACACS+ server to test with your simulator lab. The demo has **two separate kinds of accounts**: one opens the dashboard, the other logs in to your network devices.
 
-- **Dashboard:** <https://tacacs.9ping.cloud>
-- **IP TACACS Server:** Ping tacacs.9ping.cloud to get IP TACACS Server.
+### Step 1: Open the dashboard (web UI account)
 
-```bash
-ping tacacs.9ping.cloud 
-```
+Go to <https://tacacs.9ping.cloud> and **sign in with Google or Microsoft**, or sign up with your email.
 
-- **TACACS key:** `change_this`
+> [!IMPORTANT]
+> `user_admin` and `user_read_only` do **not** work on this page, on either the LDAP or the Local Account tab. They are TACACS+ users for network devices: see step 2.
 
-**Demo Credentials:**
+### Step 2: Log in to your lab device (TACACS+ user)
 
-- **Admin User**
-  - **Username:** `user_admin`
-  - **Password:** `change_this`
-- **Read-Only User**
-  - **Username:** `user_read_only`
-  - **Password:** `change_this`
+Point your router or switch at the demo server ([device configuration examples](#device-configuration-examples)):
+
+- **TACACS+ server:** the IP address of `tacacs.9ping.cloud`
+
+  ```bash
+  ping tacacs.9ping.cloud
+  ```
+
+- **TACACS+ key:** `change_this`
+
+Then log in **to the device** (SSH or console) with one of these users:
+
+| Username | Password | Access on the device |
+|---|---|---|
+| `user_admin` | `change_this` | Full admin |
+| `user_read_only` | `change_this` | Read-only |
 
 ## Supported Vendors
 

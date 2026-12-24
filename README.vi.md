@@ -138,25 +138,33 @@ Nhóm Telegram: <https://t.me/+v1eAXg-BhotlODY1>
 
 Cộng đồng Reddit: <https://www.reddit.com/r/tacacs_ng_ui/>
 
-Bạn có thể đăng ký tài khoản và sử dụng TACACS server này để test với lab mô phỏng.
+Bạn có thể dùng TACACS+ server này để test với lab mô phỏng. Bản demo có **hai loại tài khoản riêng biệt**: một loại để mở dashboard, một loại để đăng nhập vào thiết bị mạng.
 
-- **Dashboard:** <https://tacacs.9ping.cloud>
-- **IP TACACS Server:** Ping tacacs.9ping.cloud để lấy IP TACACS Server.
+### Bước 1: Mở dashboard (tài khoản web UI)
 
-```bash
-ping tacacs.9ping.cloud
-```
+Truy cập <https://tacacs.9ping.cloud> và **đăng nhập bằng Google hoặc Microsoft**, hoặc đăng ký bằng email của bạn.
 
-- **TACACS key:** `change_this`
+> [!IMPORTANT]
+> `user_admin` và `user_read_only` **không** dùng được ở trang này, kể cả tab LDAP lẫn tab Local Account. Đó là user TACACS+ dành cho thiết bị mạng: xem bước 2.
 
-**Thông Tin Đăng Nhập Demo:**
+### Bước 2: Đăng nhập vào thiết bị lab (user TACACS+)
 
-- **Tài khoản Admin**
-  - **Username:** `user_admin`
-  - **Password:** `change_this`
-- **Tài khoản Chỉ Đọc**
-  - **Username:** `user_read_only`
-  - **Password:** `change_this`
+Trỏ router hoặc switch của bạn tới server demo ([ví dụ cấu hình thiết bị](#cấu-hình-thiết-bị)):
+
+- **TACACS+ server:** địa chỉ IP của `tacacs.9ping.cloud`
+
+  ```bash
+  ping tacacs.9ping.cloud
+  ```
+
+- **TACACS+ key:** `change_this`
+
+Sau đó đăng nhập **vào thiết bị** (SSH hoặc console) bằng một trong các user sau:
+
+| Username | Password | Quyền trên thiết bị |
+|---|---|---|
+| `user_admin` | `change_this` | Toàn quyền admin |
+| `user_read_only` | `change_this` | Chỉ đọc |
 
 ## Thiết Bị Được Hỗ Trợ
 

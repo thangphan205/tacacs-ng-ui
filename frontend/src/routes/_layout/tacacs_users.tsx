@@ -268,7 +268,7 @@ function TacacsUsers() {
     <Container maxW="full">
       <PageHeader
         title="TACACS Users"
-        description="Configure local users, their authentication mechanisms (crypt, mavis, clear), and associate them with group permissions."
+        description="Configure local users, their authentication mechanisms (crypt, mavis, clear), and associate them with group permissions. These users sign in on network devices, not to this web UI."
         icon={FiUsers}
       />
       <DefaultCredentialsAlert mt={6} />

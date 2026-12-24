@@ -48,6 +48,13 @@ interface ProvidersStatus {
 
 type LoginMethod = "ldap" | "local"
 
+// People try TACACS+ device usernames here, so the error says which account fits.
+const loginEmailPattern = {
+  ...emailPattern,
+  message:
+    "Invalid email address. Use your web UI account, not a TACACS+ user.",
+}
+
 // Remembers which tab this browser used last; LDAP otherwise.
 const LOGIN_TAB_KEY = "login_tab"
 
@@ -95,84 +102,82 @@ function CredentialsForm({
   }
 
   return (
-    <Box
-      as="form"
-      onSubmit={handleSubmit(submit)}
-      display="flex"
-      flexDirection="column"
-      gap={5}
-    >
-      {hint && (
-        // One line at any width, so both tabs keep the same height.
-        <Text fontSize="sm" color="fg.muted" lineClamp={1} title={hint}>
-          {hint}
-        </Text>
-      )}
+    <Box asChild display="flex" flexDirection="column" gap={5}>
+      {/* noValidate: the browser's own "include an '@'" bubble would cover our
+          message. */}
+      <form noValidate onSubmit={handleSubmit(submit)}>
+        {hint && (
+          // One line at any width, so both tabs keep the same height.
+          <Text fontSize="sm" color="fg.muted" lineClamp={1} title={hint}>
+            {hint}
+          </Text>
+        )}
 
-      <Field
-        label={isLocal ? "Email" : "Username"}
-        invalid={!!errors.username}
-        errorText={errors.username?.message || !!error}
-      >
-        <Input
-          {...register("username", {
-            required: "Username is required",
-            ...(isLocal ? { pattern: emailPattern } : {}),
-          })}
-          placeholder={isLocal ? "Email" : "Username"}
-          type={isLocal ? "email" : "text"}
-          autoComplete="username"
+        <Field
+          label={isLocal ? "Email" : "Username"}
+          invalid={!!errors.username}
+          errorText={errors.username?.message || !!error}
+        >
+          <Input
+            {...register("username", {
+              required: "Username is required",
+              ...(isLocal ? { pattern: loginEmailPattern } : {}),
+            })}
+            placeholder={isLocal ? "Email" : "Username"}
+            type={isLocal ? "email" : "text"}
+            autoComplete="username"
+            size="md"
+          />
+        </Field>
+
+        <PasswordInput
+          type="password"
+          label={
+            isLocal ? (
+              <Flex justify="space-between" align="center" w="full">
+                <Text as="span">Password</Text>
+                <Link
+                  asChild
+                  fontSize="xs"
+                  fontWeight="medium"
+                  color="gray.600"
+                  _hover={{ textDecoration: "underline" }}
+                >
+                  <RouterLink
+                    to="/recover-password"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Forgot password?
+                  </RouterLink>
+                </Link>
+              </Flex>
+            ) : (
+              "Password"
+            )
+          }
+          // Directory passwords follow the directory's policy, not ours.
+          {...register(
+            "password",
+            isLocal ? passwordRules() : { required: "Password is required" },
+          )}
+          placeholder="Password"
+          autoComplete="current-password"
+          errors={errors}
           size="md"
         />
-      </Field>
 
-      <PasswordInput
-        type="password"
-        label={
-          isLocal ? (
-            <Flex justify="space-between" align="center" w="full">
-              <Text as="span">Password</Text>
-              <Link
-                asChild
-                fontSize="xs"
-                fontWeight="medium"
-                color="gray.600"
-                _hover={{ textDecoration: "underline" }}
-              >
-                <RouterLink
-                  to="/recover-password"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Forgot password?
-                </RouterLink>
-              </Link>
-            </Flex>
-          ) : (
-            "Password"
-          )
-        }
-        // Directory passwords follow the directory's policy, not ours.
-        {...register(
-          "password",
-          isLocal ? passwordRules() : { required: "Password is required" },
-        )}
-        placeholder="Password"
-        autoComplete="current-password"
-        errors={errors}
-        size="md"
-      />
-
-      <Button
-        variant="solid"
-        colorPalette="teal"
-        type="submit"
-        loading={isSubmitting}
-        size="md"
-        w="full"
-        mt={2}
-      >
-        Log In
-      </Button>
+        <Button
+          variant="solid"
+          colorPalette="teal"
+          type="submit"
+          loading={isSubmitting}
+          size="md"
+          w="full"
+          mt={2}
+        >
+          Log In
+        </Button>
+      </form>
     </Box>
   )
 }
@@ -402,12 +407,23 @@ function Login() {
       <Flex
         flex="1"
         bg="bg"
-        align="center"
+        // Scrolls when the window is too short for every sign-in option. The
+        // auto margin centres the form; align="center" would cut off its top.
+        align="flex-start"
         justify="center"
         h="full"
-        p={{ base: 6, md: 12 }}
+        overflowY="auto"
+        px={{ base: 6, md: 12 }}
+        py={6}
       >
-        <Box w="full" maxW="sm" display="flex" flexDirection="column" gap={5}>
+        <Box
+          w="full"
+          maxW="sm"
+          my="auto"
+          display="flex"
+          flexDirection="column"
+          gap={5}
+        >
           <Text
             as="h1"
             fontSize="2xl"
@@ -532,6 +548,11 @@ function Login() {
               </Link>
             </Text>
           )}
+
+          <Text fontSize="xs" color="fg.muted" textAlign="center">
+            This page is for web UI accounts. TACACS+ users sign in on network
+            devices, not here.
+          </Text>
 
           <Link
             as="a"
