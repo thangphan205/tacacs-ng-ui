@@ -44,7 +44,7 @@
     "dotenv": "^18.0.10",
     "shiki": "^4.6.0",
     "typescript": "^5.2.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.5"
   },
   "overrides": {
     "@hey-api/shared": {
